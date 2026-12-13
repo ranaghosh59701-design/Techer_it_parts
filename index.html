@@ -1,0 +1,3706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IT Parts Tracker v22.0 - Enterprise Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sidebar-bg: rgba(7, 15, 23, 0.92);
+      --sidebar-hover: rgba(16, 185, 129, 0.12);
+      --accent: #10b981;
+      --accent-light: #34d399;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --purple: #06b6d4;
+      --pink: #fb7185;
+      --cyan: #22d3ee;
+      --bg: #050b11;
+      --card-bg: rgba(13, 25, 38, 0.72);
+      --glass-border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    body {
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(6, 182, 212, 0.15), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(14, 165, 233, 0.10), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex; min-height: 100vh; overflow-x: hidden;
+    }
+
+    /* LOGIN SCREEN */
+    .login-overlay {
+      position: fixed; inset: 0;
+      background: radial-gradient(circle at 25% 20%, rgba(16,185,129,0.22), transparent 45%),
+                  radial-gradient(circle at 80% 75%, rgba(6,182,212,0.22), transparent 45%),
+                  #04090f;
+      display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+      z-index: 2000; transition: opacity 0.25s, visibility 0.25s;
+    }
+    .login-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .login-card {
+      background: rgba(13, 25, 38, 0.88);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      max-width: 440px; width: 100%; border-radius: 24px;
+      padding: 2.2rem;
+      box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.75), 0 0 40px rgba(16, 185, 129, 0.12);
+    }
+    .login-header { text-align: center; margin-bottom: 1.6rem; }
+    .login-logo {
+      width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 0.9rem;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem; color: #041016;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+    }
+    .login-header h2 { font-size: 1.45rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em; }
+    .login-header p { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem; }
+    .role-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin-bottom: 1.2rem; }
+    .role-pill {
+      border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px; padding: 0.65rem 0.4rem;
+      text-align: center; cursor: pointer; background: rgba(15, 29, 44, 0.75); transition: all 0.15s;
+    }
+    .role-pill:hover { border-color: rgba(52, 211, 153, 0.5); background: rgba(16, 185, 129, 0.12); }
+    .role-pill.active {
+      border-color: #34d399;
+      background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(6,182,212,0.16));
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.22);
+    }
+    .role-pill i { display: block; font-size: 1.1rem; color: #34d399; margin-bottom: 0.25rem; }
+    .role-pill span { font-size: 0.72rem; font-weight: 700; color: #f1f5f9; display: block; }
+    .login-hint {
+      background: rgba(8, 17, 27, 0.75); border: 1px dashed rgba(52, 211, 153, 0.3); border-radius: 12px;
+      padding: 0.7rem 0.85rem; font-size: 0.75rem; color: var(--text-muted);
+      margin-top: 1rem; line-height: 1.55;
+    }
+    .login-hint code { color: #6ee7b7; background: rgba(16, 185, 129, 0.12); padding: 0.08rem 0.35rem; border-radius: 4px; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 260px; background: var(--sidebar-bg); color: #e2e8f0;
+      backdrop-filter: blur(16px);
+      border-right: 1px solid var(--glass-border);
+      padding: 1.5rem 1.2rem; display: flex; flex-direction: column;
+      gap: 0.4rem; position: fixed; top: 0; left: 0; bottom: 0;
+      z-index: 100; overflow-y: auto; transition: transform 0.3s;
+    }
+    .sidebar-logo {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.4rem 0.8rem 1.2rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14); margin-bottom: 0.6rem;
+    }
+    .sidebar-logo-icon {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; color: #041016; flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+    }
+    .sidebar-logo h2 { font-size: 1.12rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em; }
+    .sidebar-logo span { font-size: 0.7rem; color: #6ee7b7; font-weight: 500; }
+
+    /* USER BADGE IN SIDEBAR */
+    .user-profile-box {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.08));
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 14px; padding: 0.75rem 0.85rem; margin-bottom: 0.6rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    }
+    .user-profile-info { min-width: 0; }
+    .user-profile-name { font-size: 0.82rem; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .role-badge {
+      display: inline-block; font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
+      padding: 0.12rem 0.5rem; border-radius: 6px; margin-top: 0.2rem; letter-spacing: 0.04em;
+    }
+    .role-super { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .role-admin { background: rgba(6, 182, 212, 0.22); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.45); }
+    .role-viewer { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .logout-btn {
+      background: rgba(244, 63, 94, 0.14); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35);
+      width: 32px; height: 32px; border-radius: 9px; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s;
+    }
+    .logout-btn:hover { background: var(--red); color: white; }
+
+    .nav-label {
+      font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em;
+      color: #64748b; font-weight: 700; padding: 0.8rem 0.8rem 0.3rem;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 0.8rem;
+      padding: 0.65rem 0.9rem; border-radius: 11px;
+      color: #cbd5e1; font-size: 0.875rem; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; text-decoration: none;
+      border: none; background: transparent; width: 100%; text-align: left;
+    }
+    .nav-item i { width: 18px; text-align: center; font-size: 0.95rem; color: #64748b; transition: color 0.15s; }
+    .nav-item:hover { background: var(--sidebar-hover); color: #f8fafc; }
+    .nav-item:hover i { color: #34d399; }
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(16,185,129,0.20), rgba(6,182,212,0.12));
+      color: #ffffff; border-left: 3px solid #10b981;
+      box-shadow: inset 0 0 16px rgba(16, 185, 129, 0.08);
+    }
+    .nav-item.active i { color: #34d399; }
+    .nav-badge {
+      margin-left: auto; background: #10b981; color: #041016;
+      font-size: 0.68rem; font-weight: 800; padding: 0.14rem 0.48rem;
+      border-radius: 40px; min-width: 1.4rem; text-align: center;
+    }
+    .sidebar-footer {
+      margin-top: auto; padding-top: 0.9rem;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.72rem; color: #64748b; text-align: center;
+    }
+    .sidebar-footer .status-dot {
+      display: inline-block; width: 8px; height: 8px;
+      background: var(--green); border-radius: 50%;
+      margin-right: 0.4rem; box-shadow: 0 0 10px var(--green);
+    }
+
+    /* MAIN */
+    .main-wrapper {
+      margin-left: 260px; flex: 1; padding: 1.8rem 2rem;
+      width: calc(100% - 260px); max-width: 100%;
+    }
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 1rem; margin-bottom: 1.6rem;
+    }
+    .page-title h1 {
+      font-size: 1.65rem; font-weight: 800; color: #f8fafc;
+      letter-spacing: -0.03em; display: flex; align-items: center; gap: 0.6rem;
+    }
+    .page-title p { color: var(--text-muted); font-size: 0.88rem; margin-top: 0.25rem; }
+    .top-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+    .btn {
+      border: none; border-radius: 11px; padding: 0.68rem 1.15rem;
+      font-weight: 600; font-size: 0.84rem; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      transition: all 0.15s; font-family: inherit; white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #041016; font-weight: 700;
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.32);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45); }
+    .btn-success {
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      color: #041016; font-weight: 700;
+      box-shadow: 0 4px 18px rgba(6, 182, 212, 0.3);
+    }
+    .btn-success:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(6, 182, 212, 0.42); }
+    .btn-success:disabled { background: rgba(51, 65, 85, 0.6); color: #64748b; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-warning {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .btn-warning:hover { transform: translateY(-2px); background: rgba(245, 158, 11, 0.25); }
+    .btn-cyan {
+      background: rgba(34, 211, 238, 0.14);
+      color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.38);
+    }
+    .btn-cyan:hover { transform: translateY(-2px); background: rgba(34, 211, 238, 0.24); }
+    .btn-outline {
+      background: rgba(15, 29, 44, 0.78); color: #e2e8f0; border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+    }
+    .btn-outline:hover { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+
+    /* GLASS STAT CARDS WITH GLOWING ACCENT BORDERS */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 1.1rem; margin-bottom: 1.6rem;
+    }
+    .stat-card {
+      border-radius: 18px; padding: 1.25rem 1.35rem;
+      color: #f8fafc; position: relative; overflow: hidden;
+      background: rgba(13, 25, 38, 0.74);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 28px -10px rgba(0,0,0,0.65);
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; cursor: pointer;
+    }
+    .stat-card:hover { transform: translateY(-3px); }
+    .stat-card .sc-icon {
+      position: absolute; top: 1.1rem; right: 1.15rem;
+      width: 38px; height: 38px; border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.05rem; z-index: 1;
+    }
+    .stat-card .sc-label {
+      font-size: 0.78rem; color: #cbd5e1; font-weight: 600;
+      letter-spacing: 0.01em; position: relative; z-index: 1; padding-right: 2.5rem;
+    }
+    .stat-card .sc-value {
+      font-size: 1.95rem; font-weight: 800; margin-top: 0.55rem;
+      letter-spacing: -0.03em; position: relative; z-index: 1; line-height: 1.1;
+    }
+    .stat-card .sc-sub {
+      font-size: 0.72rem; color: var(--text-muted); margin-top: 0.4rem;
+      position: relative; z-index: 1; display: flex; align-items: center; gap: 0.3rem;
+    }
+    .stat-card.indigo {
+      border-color: rgba(56, 189, 248, 0.38);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(13, 25, 38, 0.85));
+    }
+    .stat-card.indigo .sc-icon { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .stat-card.indigo .sc-value { color: #e0f2fe; }
+
+    .stat-card.green {
+      border-color: rgba(16, 185, 129, 0.42);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(13, 25, 38, 0.85));
+    }
+    .stat-card.green .sc-icon { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .stat-card.green .sc-value { color: #34d399; }
+
+    .stat-card.amber {
+      border-color: rgba(245, 158, 11, 0.4);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(13, 25, 38, 0.85));
+    }
+    .stat-card.amber .sc-icon { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+    .stat-card.amber .sc-value { color: #fbbf24; }
+
+    .stat-card.red {
+      border-color: rgba(244, 63, 94, 0.42);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.15), rgba(13, 25, 38, 0.85));
+    }
+    .stat-card.red .sc-icon { background: rgba(244, 63, 94, 0.16); color: #fb7185; }
+    .stat-card.red .sc-value { color: #fb7185; }
+
+    .stat-card.pink {
+      border-color: rgba(20, 184, 166, 0.42);
+      background: linear-gradient(135deg, rgba(20, 184, 166, 0.15), rgba(13, 25, 38, 0.85));
+    }
+    .stat-card.pink .sc-icon { background: rgba(20, 184, 166, 0.16); color: #2dd4bf; }
+    .stat-card.pink .sc-value { color: #2dd4bf; }
+
+    .stat-card.cyan {
+      border-color: rgba(6, 182, 212, 0.42) !important;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(13, 25, 38, 0.85)) !important;
+    }
+    .stat-card.cyan .sc-icon { background: rgba(6, 182, 212, 0.16); color: #22d3ee; }
+    .stat-card.cyan .sc-value { color: #22d3ee; }
+
+    /* CHART ROW */
+    .chart-row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.2rem; margin-bottom: 1.6rem; }
+    .panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      border-radius: 18px; padding: 1.4rem;
+      box-shadow: 0 8px 24px -8px rgba(0,0,0,0.55);
+      border: 1px solid var(--glass-border);
+    }
+    .panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.1rem; flex-wrap: wrap; gap: 0.5rem;
+    }
+    .panel-header h3 {
+      font-size: 0.98rem; font-weight: 700; color: #f1f5f9;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .panel-header h3 i { color: #34d399; font-size: 0.92rem; }
+    .chart-container { position: relative; height: 210px; }
+
+    /* TOOLBAR */
+    .toolbar-panel {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(13, 25, 38, 0.82));
+      backdrop-filter: blur(14px);
+      border-radius: 18px; padding: 1.1rem 1.3rem;
+      margin-bottom: 1.1rem; box-shadow: 0 8px 24px -8px rgba(0,0,0,0.55);
+      border: 1px solid rgba(52, 211, 153, 0.22);
+    }
+    .toolbar-row {
+      display: flex; flex-wrap: wrap; gap: 0.8rem;
+      align-items: center; justify-content: space-between;
+    }
+    .search-wrapper {
+      flex: 2 1 250px; display: flex; align-items: center;
+      background: rgba(6, 14, 22, 0.82); border: 1px solid var(--glass-border);
+      border-radius: 11px; padding: 0.15rem 0.2rem 0.15rem 0.9rem;
+    }
+    .search-wrapper:focus-within {
+      border-color: #34d399; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); background: rgba(8, 19, 30, 0.95);
+    }
+    .search-wrapper i { color: #64748b; }
+    .search-wrapper input {
+      border: none; background: transparent; padding: 0.65rem 0.7rem;
+      font-size: 0.88rem; width: 100%; outline: none; color: #f8fafc;
+    }
+    .search-wrapper input::placeholder { color: #64748b; }
+    .stock-filters { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .stock-btn {
+      background: rgba(8, 18, 28, 0.78); border: 1px solid var(--glass-border); border-radius: 10px;
+      padding: 0.55rem 0.9rem; font-size: 0.78rem; font-weight: 600;
+      color: var(--text-muted); cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center; gap: 0.35rem;
+    }
+    .stock-btn:hover { color: #f8fafc; border-color: rgba(52, 211, 153, 0.35); }
+    .stock-btn.active { color: #041016; font-weight: 700; border-color: transparent; }
+    .stock-btn[data-filter="all"].active { background: linear-gradient(135deg, #10b981, #06b6d4); }
+    .stock-btn[data-filter="low"].active { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .stock-btn[data-filter="out"].active { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; }
+    .stock-btn[data-filter="warranty"].active { background: linear-gradient(135deg, #22d3ee, #0284c7); }
+
+    .filter-row {
+      display: flex; flex-wrap: wrap; gap: 0.8rem;
+      margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px dashed rgba(148, 163, 184, 0.16);
+      align-items: flex-end;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 0.28rem; min-width: 130px; flex: 1; }
+    .filter-group label {
+      font-size: 0.66rem; font-weight: 700; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.3rem;
+    }
+    .filter-group label i { font-size: 0.68rem; color: #34d399; }
+    .filter-group select {
+      padding: 0.55rem 0.9rem; border-radius: 10px; border: 1px solid var(--glass-border);
+      background: rgba(6, 14, 22, 0.85); font-family: inherit; font-size: 0.83rem;
+      color: #f1f5f9; cursor: pointer; outline: none;
+    }
+    .filter-group select:focus { border-color: #34d399; }
+    .filter-group select:disabled { opacity: 0.45; cursor: not-allowed; }
+    .clear-filters-btn {
+      background: rgba(8, 18, 28, 0.65); border: 1px dashed rgba(148, 163, 184, 0.28); border-radius: 10px;
+      padding: 0.55rem 0.9rem; font-size: 0.78rem; font-weight: 600;
+      color: var(--text-muted); cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
+    }
+    .clear-filters-btn:hover { border-color: #34d399; color: #6ee7b7; }
+    .view-toggle {
+      display: flex; gap: 0.25rem; background: rgba(6, 14, 22, 0.85);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px; padding: 0.22rem; margin-left: auto;
+    }
+    .view-toggle button {
+      background: transparent; border: none; border-radius: 8px;
+      padding: 0.45rem 0.85rem; font-size: 0.76rem; font-weight: 600;
+      color: var(--text-muted); cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
+    }
+    .view-toggle button.active { background: rgba(16, 185, 129, 0.2); color: #34d399; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+
+    /* BULK BAR */
+    .bulk-bar {
+      display: none; align-items: center; justify-content: space-between;
+      gap: 1rem; padding: 0.85rem 1.2rem;
+      background: linear-gradient(135deg, rgba(16,185,129,0.18), rgba(13,25,38,0.92));
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 14px; margin-bottom: 1.1rem; color: white; flex-wrap: wrap;
+    }
+    .bulk-bar.active { display: flex; }
+    .bulk-bar-info { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 0.88rem; }
+    .bulk-bar-info .count-badge {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #041016;
+      padding: 0.18rem 0.65rem; border-radius: 40px; font-weight: 800; font-size: 0.82rem;
+    }
+    .bulk-bar-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .bulk-btn {
+      background: rgba(255,255,255,0.08); color: #f1f5f9; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; padding: 0.45rem 0.85rem; font-size: 0.78rem;
+      font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;
+    }
+    .bulk-btn.primary { background: linear-gradient(135deg, #10b981, #059669); color: #041016; border-color: transparent; }
+    .bulk-btn.danger { background: linear-gradient(135deg, #f43f5e, #e11d48); color: #fff; border-color: transparent; }
+
+    /* TABLE */
+    .table-panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      border-radius: 18px; overflow: hidden;
+      box-shadow: 0 8px 28px -8px rgba(0,0,0,0.65); border: 1px solid var(--glass-border);
+    }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1180px; }
+    thead th {
+      text-align: left; padding: 0.9rem 0.85rem; background: rgba(7, 15, 24, 0.88);
+      font-weight: 700; font-size: 0.68rem; text-transform: uppercase;
+      letter-spacing: 0.06em; color: #94a3b8; border-bottom: 1px solid var(--glass-border); white-space: nowrap;
+    }
+    tbody td {
+      padding: 0.8rem 0.85rem; border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+      vertical-align: middle; color: #e2e8f0; font-size: 0.85rem;
+    }
+    tbody tr:hover td { background: rgba(16, 185, 129, 0.05); }
+    tbody tr.selected td { background: rgba(16, 185, 129, 0.12); }
+    .checkbox-cell { width: 42px; text-align: center; }
+    .checkbox-cell input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: #10b981; }
+    .item-type-tag {
+      background: rgba(16, 185, 129, 0.14); color: #6ee7b7; font-size: 0.68rem; font-weight: 700;
+      padding: 0.2rem 0.6rem; border-radius: 6px; white-space: nowrap; display: inline-block;
+      text-transform: uppercase; border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .asset-id-badge {
+      font-family: monospace; font-size: 0.72rem; background: rgba(8, 18, 28, 0.85); color: #67e8f9;
+      padding: 0.15rem 0.45rem; border-radius: 5px; border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+    .attr-value { color: #e2e8f0; font-size: 0.79rem; }
+    .attr-value.empty { color: #64748b; font-style: italic; }
+    .attr-label { color: #94a3b8; font-size: 0.64rem; font-weight: 700; text-transform: uppercase; }
+    .attr-grid { display: flex; flex-direction: column; gap: 0.12rem; }
+    .attr-row { display: flex; gap: 0.35rem; align-items: baseline; }
+    .stock-badge {
+      font-weight: 700; padding: 0.24rem 0.7rem; border-radius: 8px;
+      display: inline-block; font-size: 0.73rem; white-space: nowrap; border: 1px solid transparent;
+    }
+    .stock-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    .stock-low { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .stock-out { background: rgba(244, 63, 94, 0.16); color: #fb7185; border-color: rgba(251, 113, 133, 0.35); }
+    .status-pending { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
+    .status-approved { background: rgba(16, 185, 129, 0.16); color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+    .status-rejected { background: rgba(244, 63, 94, 0.16); color: #fb7185; border-color: rgba(251, 113, 133, 0.35); }
+    .status-fulfilled { background: rgba(6, 182, 212, 0.18); color: #67e8f9; border-color: rgba(34, 211, 238, 0.35); }
+
+    .actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--glass-border); background: rgba(8, 18, 28, 0.75);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: all 0.15s; color: #94a3b8; font-size: 0.78rem;
+    }
+    .icon-btn:hover { transform: translateY(-1px); color: #f8fafc; border-color: rgba(52, 211, 153, 0.45); }
+    .icon-btn.barcode-btn:hover { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .icon-btn.edit-btn:hover { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .icon-btn.delete-btn:hover { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+    .icon-btn.approve-btn:hover { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .icon-btn.reject-btn:hover { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+
+    .empty-message { text-align: center; padding: 3rem 2rem; color: var(--text-muted); font-size: 0.95rem; }
+    .empty-message i { font-size: 2.8rem; margin-bottom: 0.8rem; display: block; color: #334155; }
+    .group-header td {
+      background: rgba(16, 185, 129, 0.08) !important; font-weight: 700; color: #f1f5f9;
+      font-size: 0.82rem; padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--glass-border);
+    }
+    .group-count {
+      font-size: 0.68rem; font-weight: 700; color: #34d399;
+      background: rgba(16, 185, 129, 0.15); padding: 0.12rem 0.55rem; border-radius: 6px; margin-left: 0.5rem;
+    }
+
+    /* SECTION VIEWS */
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(3, 8, 14, 0.78); backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+      z-index: 1000; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0.2s;
+    }
+    .modal-overlay.active { visibility: visible; opacity: 1; }
+    .modal {
+      background: #0d1926; border: 1px solid rgba(52, 211, 153, 0.25);
+      max-width: 720px; width: 100%; border-radius: 22px;
+      padding: 1.8rem; box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.85);
+      max-height: 90vh; overflow-y: auto; color: #f1f5f9;
+    }
+    .modal h2 {
+      font-size: 1.3rem; font-weight: 700; margin-bottom: 1.3rem;
+      color: #f8fafc; display: flex; align-items: center; gap: 0.6rem;
+    }
+    .modal h2 i {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #041016; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;
+    }
+    .form-group { margin-bottom: 0.95rem; }
+    .form-group label { display: block; font-weight: 600; font-size: 0.78rem; margin-bottom: 0.3rem; color: #cbd5e1; }
+    .form-group label .required-star { color: #fb7185; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 0.68rem 0.9rem; border: 1px solid var(--glass-border);
+      border-radius: 10px; font-size: 0.88rem; background: rgba(6, 14, 22, 0.88); font-family: inherit; color: #f8fafc;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      outline: none; border-color: #34d399; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); background: #07111b;
+    }
+    .form-group input:disabled, .form-group select:disabled { background: rgba(15, 23, 42, 0.5); color: #64748b; cursor: not-allowed; }
+    .form-row { display: flex; gap: 0.8rem; }
+    .form-row .form-group { flex: 1; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 1.5rem; }
+    .btn-secondary { background: rgba(30, 41, 59, 0.85); color: #e2e8f0; border: 1px solid var(--glass-border); }
+    .btn-secondary:hover { background: rgba(51, 65, 85, 0.9); }
+    .dynamic-section-title {
+      font-size: 0.82rem; font-weight: 700; color: #6ee7b7;
+      margin: 1.1rem 0 0.7rem; padding-bottom: 0.45rem;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.22); display: flex; align-items: center; gap: 0.45rem;
+    }
+
+    /* DROPZONE FOR BULK IMPORT */
+    .dropzone {
+      border: 2px dashed rgba(52, 211, 153, 0.35); border-radius: 16px; padding: 2rem 1.5rem;
+      text-align: center; background: rgba(6, 14, 22, 0.72); cursor: pointer; transition: all 0.2s;
+      margin-bottom: 1rem;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: #34d399; background: rgba(16, 185, 129, 0.1); }
+    .dropzone i { font-size: 2.2rem; color: #34d399; margin-bottom: 0.6rem; display: block; }
+    .dropzone p { font-size: 0.88rem; font-weight: 600; color: #f8fafc; }
+    .dropzone span { font-size: 0.76rem; color: var(--text-muted); }
+
+    /* MANAGE DATA TABS */
+    .manage-tabs {
+      display: flex; gap: 0.3rem; background: rgba(6, 14, 22, 0.85);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 0.3rem; margin-bottom: 1.1rem; flex-wrap: wrap;
+    }
+    .manage-tab {
+      flex: 1; min-width: 105px; background: transparent; border: none;
+      border-radius: 9px; padding: 0.58rem 0.75rem; font-size: 0.78rem;
+      font-weight: 600; color: var(--text-muted); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 0.35rem;
+    }
+    .manage-tab.active { background: rgba(16, 185, 129, 0.2); color: #34d399; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    .manage-pane { display: none; }
+    .manage-pane.active { display: block; }
+    .manage-list { display: flex; flex-direction: column; gap: 0.4rem; max-height: 230px; overflow-y: auto; margin-bottom: 0.9rem; }
+    .manage-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.6rem; padding: 0.58rem 0.85rem; border-radius: 10px;
+      background: rgba(6, 14, 22, 0.72); border: 1px solid var(--glass-border);
+    }
+    .manage-item-info { display: flex; align-items: center; gap: 0.55rem; flex: 1; min-width: 0; }
+    .manage-item-info span { font-size: 0.82rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .manage-item-meta { font-size: 0.7rem; color: var(--text-muted); }
+    .manage-item-del {
+      width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.12); color: #fb7185; cursor: pointer; display: flex;
+      align-items: center; justify-content: center; font-size: 0.72rem; flex-shrink: 0;
+    }
+    .add-inline-row { display: flex; gap: 0.5rem; align-items: flex-end; flex-wrap: wrap; padding-top: 0.9rem; border-top: 1px dashed rgba(148, 163, 184, 0.2); }
+    .add-inline-row .form-group { margin-bottom: 0; flex: 1; min-width: 130px; }
+    .add-inline-btn {
+      border: none; border-radius: 10px; padding: 0.68rem 1.1rem; font-weight: 700; font-size: 0.8rem;
+      cursor: pointer; background: linear-gradient(135deg, #10b981, #059669); color: #041016;
+      display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+    }
+    .hierarchy-selects { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+    .hierarchy-selects select {
+      flex: 1; min-width: 135px; padding: 0.55rem 0.8rem; border-radius: 9px;
+      border: 1px solid var(--glass-border); background: rgba(6, 14, 22, 0.85); color: #f1f5f9; font-size: 0.8rem;
+    }
+
+    /* BARCODE & PRINT PREVIEW */
+    .barcode-preview-container {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 1.5rem; background: #ffffff; color: #0f172a; border-radius: 14px; margin-bottom: 1rem; border: 1px dashed #cbd5e1;
+    }
+    .barcode-label-info { margin-top: 0.8rem; text-align: center; }
+    .barcode-label-info .label-title { font-weight: 700; font-size: 0.98rem; color: #0f172a; }
+    .barcode-label-info .label-sub { font-size: 0.76rem; color: #475569; margin-top: 0.15rem; }
+    .barcode-format-select { display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+    .barcode-format-select button {
+      background: rgba(6, 14, 22, 0.8); border: 1px solid var(--glass-border); border-radius: 8px;
+      padding: 0.45rem 0.8rem; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); cursor: pointer;
+    }
+    .barcode-format-select button.active { background: linear-gradient(135deg, #10b981, #06b6d4); border-color: transparent; color: #041016; font-weight: 700; }
+
+    .print-preview-overlay {
+      position: fixed; inset: 0; background: rgba(3, 8, 14, 0.82); backdrop-filter: blur(5px);
+      display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+      z-index: 1100; visibility: hidden; opacity: 0; transition: opacity 0.2s, visibility 0.2s;
+    }
+    .print-preview-overlay.active { visibility: visible; opacity: 1; }
+    .print-preview-modal {
+      background: #0d1926; border: 1px solid var(--glass-border); max-width: 920px; width: 100%; border-radius: 22px;
+      padding: 1.4rem; max-height: 90vh; display: flex; flex-direction: column; color: #f8fafc;
+    }
+    .print-preview-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem; }
+    .print-preview-body { overflow-y: auto; padding: 0.5rem; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; flex: 1; color: #0f172a; }
+    .print-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.75rem; padding: 0.5rem; }
+    .print-label { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem; text-align: center; }
+    .print-label .print-label-title { font-weight: 700; font-size: 0.76rem; margin-bottom: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .print-label .print-label-type { font-size: 0.6rem; color: #059669; text-transform: uppercase; font-weight: 700; margin-bottom: 0.25rem; }
+    .print-label .print-label-loc { font-size: 0.6rem; color: #64748b; margin-top: 0.2rem; }
+
+    @media print {
+      body * { visibility: hidden; }
+      .print-preview-overlay, .print-preview-overlay * { visibility: visible; }
+      .print-preview-overlay { position: absolute; inset: 0; background: white; padding: 0; }
+      .print-preview-modal { max-width: 100%; box-shadow: none; padding: 0; max-height: none; }
+      .print-preview-header { display: none !important; }
+      .print-grid { grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+      .print-label { border: 1px dashed #ccc; border-radius: 0; page-break-inside: avoid; }
+    }
+
+    .mobile-toggle {
+      display: none; position: fixed; top: 1rem; left: 1rem; z-index: 200;
+      background: #0d1926; color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 10px;
+      width: 42px; height: 42px; font-size: 1.1rem; cursor: pointer;
+    }
+    @media (max-width: 1024px) { .chart-row { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-wrapper { margin-left: 0; width: 100%; padding: 1.2rem; padding-top: 4.2rem; }
+      .mobile-toggle { display: flex; align-items: center; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ROLE LOGIN OVERLAY -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="login-logo"><i class="fas fa-microchip"></i></div>
+      <h2>IT Parts Tracker</h2>
+      <p>Sign in with your role to access inventory &amp; approvals</p>
+    </div>
+
+    <div class="role-cards" id="roleQuickSelect">
+      <div class="role-pill active" data-user="superadmin">
+        <i class="fas fa-crown"></i>
+        <span>Super Admin</span>
+      </div>
+      <div class="role-pill" data-user="admin">
+        <i class="fas fa-user-shield"></i>
+        <span>Admin</span>
+      </div>
+      <div class="role-pill" data-user="viewer">
+        <i class="fas fa-eye"></i>
+        <span>Viewer / User</span>
+      </div>
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="loginUsername" placeholder="Enter username" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="Enter password" required>
+      </div>
+      <div class="form-group" id="loginSecretGroup" style="display:none;">
+        <label>Workspace Security Key (Optional)</label>
+        <input type="password" id="loginApiSecret" placeholder="Enter Secret Key if configured">
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:0.8rem;">
+        <i class="fas fa-lock"></i> Secure Sign In
+      </button>
+    </form>
+
+    <div class="login-hint">
+      <strong><i class="fas fa-shield-alt" style="color:var(--green);"></i> Hardened Security Active:</strong><br>
+      • Passwords are SHA-256 hashed &amp; verified server-side in Cloud Mode.<br>
+      • Session tokens are cryptographically signed to prevent role spoofing.<br>
+      • Super Admin can manage accounts &amp; Secret API Keys inside <b>Manage Master &amp; Users</b>.
+    </div>
+  </div>
+</div>
+
+<button class="mobile-toggle" id="mobileToggle"><i class="fas fa-bars"></i></button>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="sidebar-logo-icon"><i class="fas fa-microchip"></i></div>
+    <div><h2>IT Parts</h2><span>Enterprise Tracker</span></div>
+  </div>
+
+  <div class="user-profile-box">
+    <div class="user-profile-info">
+      <div class="user-profile-name" id="sidebarUserName">Super Admin</div>
+      <span class="role-badge role-super" id="sidebarUserRole">Super Admin</span>
+    </div>
+    <div style="display:flex;gap:0.35rem;flex-shrink:0;">
+      <button class="logout-btn super-only" id="openChangePwdBtn" title="Change Password" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(99,102,241,0.35);"><i class="fas fa-key"></i></button>
+      <button class="logout-btn" id="logoutBtn" title="Switch User / Logout"><i class="fas fa-sign-out-alt"></i></button>
+    </div>
+  </div>
+
+  <div class="nav-label">Inventory</div>
+  <button class="nav-item active" data-section="inventory" data-view="all"><i class="fas fa-boxes"></i> All Assets <span class="nav-badge" id="navTotal">0</span></button>
+  <button class="nav-item" data-section="inventory" data-view="low"><i class="fas fa-exclamation-triangle"></i> Low Stock <span class="nav-badge" id="navLow" style="background:var(--amber)">0</span></button>
+  <button class="nav-item" data-section="inventory" data-view="out"><i class="fas fa-ban"></i> Out of Stock <span class="nav-badge" id="navOut" style="background:var(--red)">0</span></button>
+
+  <div class="nav-label">Workflows</div>
+  <button class="nav-item" data-section="requests" id="navRequestsBtn">
+    <i class="fas fa-clipboard-check"></i> Requirement Requests
+    <span class="nav-badge" id="navPendingReq" style="background:var(--pink)">0</span>
+  </button>
+  <button class="nav-item admin-only" data-section="transfers" id="navTransfersBtn">
+    <i class="fas fa-exchange-alt"></i> Stock Transfers
+    <span class="nav-badge" id="navTransferCount" style="background:var(--purple)">0</span>
+  </button>
+  <button class="nav-item admin-only" data-section="audit" id="navAuditBtn">
+    <i class="fas fa-history"></i> System Audit Logs
+    <span class="nav-badge" id="navAuditCount" style="background:var(--cyan)">0</span>
+  </button>
+  <button class="nav-item admin-only" id="navBulkImportBtn"><i class="fas fa-file-excel"></i> Bulk Import / Export</button>
+  <button class="nav-item" id="navBulkPrintBtn"><i class="fas fa-barcode"></i> Bulk Barcode Print</button>
+
+  <div class="nav-label super-only" id="navConfigLabel">Configuration</div>
+  <button class="nav-item super-only" id="navManageBtn"><i class="fas fa-cog"></i> Manage Master &amp; Users</button>
+
+  <div class="sidebar-footer">
+    <span class="status-dot"></span> System Online<br>
+    <span style="font-size:0.68rem;opacity:0.6;">v22.0 · Multi-Site, Lifecycle &amp; Audit</span>
+  </div>
+</aside>
+
+<div class="main-wrapper">
+  <!-- ============================================================ -->
+  <!-- SECTION 1: INVENTORY DASHBOARD                               -->
+  <!-- ============================================================ -->
+  <div class="view-section active" id="section-inventory">
+    <div class="top-bar">
+      <div class="page-title">
+        <h1><i class="fas fa-chart-line" style="color:var(--accent)"></i> Inventory Dashboard <span style="font-size:0.75rem;background:linear-gradient(135deg,var(--accent),var(--purple));color:white;padding:0.2rem 0.65rem;border-radius:999px;vertical-align:middle;">v22.0</span></h1>
+        <p id="roleSubtitle">Manage IT hardware, bulk Excel imports, barcodes, and site requests</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-outline" id="cloudSyncBtn" title="Pull latest data from Google Sheets"><i class="fas fa-cloud-download-alt" style="color:var(--green)"></i> <span id="cloudSyncStatus">Auto-Sync Off</span></button>
+        <button class="btn btn-outline admin-only" id="exportExcelBtn"><i class="fas fa-file-export"></i> Export Excel</button>
+        <button class="btn btn-cyan admin-only" id="openImportModalBtn"><i class="fas fa-file-import"></i> Bulk Import</button>
+        <button class="btn btn-warning super-only" id="manageBtn"><i class="fas fa-cog"></i> Manage Data</button>
+        <button class="btn btn-success" id="printBulkBtn" disabled>
+          <i class="fas fa-print"></i> Print (<span id="selectedCount">0</span>)
+        </button>
+        <button class="btn btn-primary" id="newRequestQuickBtn" style="background:linear-gradient(135deg,#ec4899,#db2777);">
+          <i class="fas fa-hand-paper"></i> Request Item
+        </button>
+        <button class="btn btn-primary admin-only" id="addPartBtn"><i class="fas fa-plus"></i> Add Item</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card indigo" data-card-filter="all">
+        <div class="sc-icon"><i class="fas fa-cubes"></i></div>
+        <div class="sc-label">Total Records</div>
+        <div class="sc-value" id="statTotal">0</div>
+        <div class="sc-sub"><i class="fas fa-database"></i> Across all zones</div>
+      </div>
+      <div class="stat-card green" data-card-filter="all">
+        <div class="sc-icon"><i class="fas fa-check-circle"></i></div>
+        <div class="sc-label">In Stock</div>
+        <div class="sc-value" id="statInStock">0</div>
+        <div class="sc-sub"><i class="fas fa-arrow-up"></i> Healthy stock</div>
+      </div>
+      <div class="stat-card amber" data-card-filter="low">
+        <div class="sc-icon"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="sc-label">Low Stock</div>
+        <div class="sc-value" id="statLow">0</div>
+        <div class="sc-sub"><i class="fas fa-clock"></i> Needs reorder</div>
+      </div>
+      <div class="stat-card red" data-card-filter="out">
+        <div class="sc-icon"><i class="fas fa-ban"></i></div>
+        <div class="sc-label">Out of Stock</div>
+        <div class="sc-value" id="statOut">0</div>
+        <div class="sc-sub"><i class="fas fa-times-circle"></i> Unavailable</div>
+      </div>
+      <div class="stat-card pink" id="statRequestsCard">
+        <div class="sc-icon"><i class="fas fa-clipboard-list"></i></div>
+        <div class="sc-label">Pending Requests</div>
+        <div class="sc-value" id="statPendingReq">0</div>
+        <div class="sc-sub"><i class="fas fa-hourglass-half"></i> Awaiting approval</div>
+      </div>
+      <div class="stat-card cyan" id="statWarrantyCard" style="background:linear-gradient(135deg,#0284c7,#1d4ed8);">
+        <div class="sc-icon"><i class="fas fa-shield-alt"></i></div>
+        <div class="sc-label">Warranty Alerts</div>
+        <div class="sc-value" id="statWarrantyAlert">0</div>
+        <div class="sc-sub"><i class="fas fa-calendar-times"></i> Expired / &le;30 days</div>
+      </div>
+    </div>
+
+    <div class="chart-row" style="grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));">
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-chart-pie"></i> Stock Status</h3></div>
+        <div class="chart-container"><canvas id="stockChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-chart-bar"></i> Items by Type</h3></div>
+        <div class="chart-container"><canvas id="typeChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><h3><i class="fas fa-map-marked-alt"></i> Assets by Zone</h3></div>
+        <div class="chart-container"><canvas id="zoneChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="toolbar-panel">
+      <div class="toolbar-row">
+        <div class="search-wrapper">
+          <i class="fas fa-search"></i>
+          <input type="text" id="searchInput" placeholder="Search by asset ID, make, model, serial no, location...">
+        </div>
+        <div class="stock-filters">
+          <button class="stock-btn active" data-filter="all"><i class="fas fa-list-ul"></i> All</button>
+          <button class="stock-btn" data-filter="low"><i class="fas fa-exclamation-circle"></i> Low</button>
+          <button class="stock-btn" data-filter="out"><i class="fas fa-ban"></i> Out</button>
+          <button class="stock-btn" data-filter="warranty" style="border-color:#bae6fd;"><i class="fas fa-shield-alt"></i> Warranty Alert</button>
+        </div>
+        <div class="view-toggle">
+          <button id="flatViewBtn" class="active"><i class="fas fa-table"></i> Flat</button>
+          <button id="groupViewBtn"><i class="fas fa-layer-group"></i> Group</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label><i class="fas fa-map-marker-alt"></i> Zone</label>
+          <select id="zoneFilter"><option value="">All Zones</option></select>
+        </div>
+        <div class="filter-group">
+          <label><i class="fas fa-location-dot"></i> Location</label>
+          <select id="locationFilter" disabled><option value="">All Locations</option></select>
+        </div>
+        <div class="filter-group">
+          <label><i class="fas fa-map-pin"></i> Sub-location</label>
+          <select id="subLocationFilter" disabled><option value="">All Sub-locations</option></select>
+        </div>
+        <div class="filter-group">
+          <label><i class="fas fa-tag"></i> Item Type</label>
+          <select id="typeFilter"><option value="">All Types</option></select>
+        </div>
+        <button class="clear-filters-btn" id="clearFiltersBtn"><i class="fas fa-times"></i> Clear</button>
+      </div>
+    </div>
+
+    <div class="bulk-bar" id="bulkBar">
+      <div class="bulk-bar-info">
+        <i class="fas fa-check-square"></i>
+        <span>Selected: <span class="count-badge" id="bulkSelectedCount">0</span></span>
+      </div>
+      <div class="bulk-bar-actions">
+        <button class="bulk-btn" id="selectAllBtn"><i class="fas fa-check-double"></i> Select All</button>
+        <button class="bulk-btn" id="clearSelectionBtn"><i class="fas fa-times"></i> Clear</button>
+        <button class="bulk-btn primary" id="bulkPrintBtn"><i class="fas fa-print"></i> Print Barcodes</button>
+        <button class="bulk-btn danger admin-only" id="bulkDeleteBtn"><i class="fas fa-trash-alt"></i> Delete</button>
+      </div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-scroll">
+        <table id="partsTable">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="empty-message" style="display: none;">
+        <i class="fas fa-box-open"></i>
+        No items found. Add a new item, import from Excel/CSV, or adjust filters.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- SECTION 2: REQUIREMENT REQUESTS & APPROVALS                  -->
+  <!-- ============================================================ -->
+  <div class="view-section" id="section-requests">
+    <div class="top-bar">
+      <div class="page-title">
+        <h1><i class="fas fa-clipboard-check" style="color:var(--pink)"></i> Requirement Requests</h1>
+        <p>Submit hardware/cable requirements from sites and track Admin approval status</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-outline admin-only" id="exportRequestsBtn"><i class="fas fa-file-excel"></i> Export Requests</button>
+        <button class="btn btn-primary" id="raiseRequestBtn"><i class="fas fa-plus"></i> New Requirement Request</button>
+      </div>
+    </div>
+
+    <div class="toolbar-panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.8rem;">
+      <div class="stock-filters" id="reqStatusFilters">
+        <button class="stock-btn active" data-req-filter="all">All Requests</button>
+        <button class="stock-btn" data-req-filter="Pending">Pending</button>
+        <button class="stock-btn" data-req-filter="Approved">Approved</button>
+        <button class="stock-btn" data-req-filter="Fulfilled">Fulfilled</button>
+        <button class="stock-btn" data-req-filter="Rejected">Rejected</button>
+      </div>
+      <div style="font-size:0.8rem;color:var(--text-muted);" id="reqRoleNote"></div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Req ID</th>
+              <th>Date</th>
+              <th>Requested By</th>
+              <th>Item Type</th>
+              <th>Qty</th>
+              <th>Destination (Zone › Site)</th>
+              <th>Priority &amp; Justification</th>
+              <th>Status</th>
+              <th>Reviewed By</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="requestsTableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyRequestsState" class="empty-message" style="display:none;">
+        <i class="fas fa-clipboard"></i>
+        No requirement requests found. Click "New Requirement Request" to submit one.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- SECTION 2B: STOCK TRANSFERS & SITE-TO-SITE MOVEMENT          -->
+  <!-- ============================================================ -->
+  <div class="view-section" id="section-transfers">
+    <div class="top-bar">
+      <div class="page-title">
+        <h1><i class="fas fa-exchange-alt" style="color:var(--purple)"></i> Site-to-Site Stock Transfers</h1>
+        <p>Move hardware or bulk cables between Zones &amp; Locations with automatic stock adjustment and challan logs</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-outline" id="exportTransfersBtn"><i class="fas fa-file-excel"></i> Export Transfer Log</button>
+        <button class="btn btn-primary admin-only" id="openTransferModalBtn"><i class="fas fa-truck-moving"></i> New Stock Transfer</button>
+      </div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Transfer ID</th>
+              <th>Date</th>
+              <th>Asset / Item</th>
+              <th>Qty Moved</th>
+              <th>From (Source Site)</th>
+              <th>To (Destination Site)</th>
+              <th>Challan / Courier &amp; Remarks</th>
+              <th>Transferred By</th>
+              <th>Challan</th>
+            </tr>
+          </thead>
+          <tbody id="transfersTableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyTransfersState" class="empty-message" style="display:none;">
+        <i class="fas fa-truck-loading"></i>
+        No site-to-site transfers recorded yet. Click "New Stock Transfer" to move an item.
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- SECTION 3: SYSTEM AUDIT LOGS (ADMIN & SUPER ADMIN)           -->
+  <!-- ============================================================ -->
+  <div class="view-section" id="section-audit">
+    <div class="top-bar">
+      <div class="page-title">
+        <h1><i class="fas fa-history" style="color:var(--cyan)"></i> System Audit Logs <span style="font-size:0.72rem;background:#e0f2fe;color:#0369a1;padding:0.18rem 0.55rem;border-radius:8px;">v22.0</span></h1>
+        <p>Complete activity trail of inventory changes, Excel imports, and request approvals/rejections</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-outline" id="exportAuditBtn"><i class="fas fa-file-excel"></i> Export Audit Logs</button>
+        <button class="btn btn-secondary super-only" id="clearAuditBtn" style="color:var(--red);border-color:#fecaca;background:#fef2f2;"><i class="fas fa-trash-alt"></i> Clear Logs</button>
+      </div>
+    </div>
+
+    <div class="toolbar-panel" style="display:flex;gap:0.8rem;flex-wrap:wrap;align-items:center;">
+      <div class="search-wrapper">
+        <i class="fas fa-search"></i>
+        <input type="text" id="auditSearchInput" placeholder="Search logs by user, action, asset ID, or details...">
+      </div>
+      <div class="stock-filters" id="auditCategoryFilters">
+        <button class="stock-btn active" data-audit-cat="all">All Activity</button>
+        <button class="stock-btn" data-audit-cat="Inventory">Inventory</button>
+        <button class="stock-btn" data-audit-cat="Request">Requests &amp; Dispatch</button>
+        <button class="stock-btn" data-audit-cat="Master">Master &amp; Users</button>
+      </div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>User &amp; Role</th>
+              <th>Module</th>
+              <th>Action</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="auditTableBody"></tbody>
+        </table>
+      </div>
+      <div id="emptyAuditState" class="empty-message" style="display:none;">
+        <i class="fas fa-clipboard-list"></i>
+        No audit logs recorded yet. Actions performed in v9.0 will appear here automatically.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- ADD/EDIT ITEM MODAL                                          -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2 id="modalTitle"><i class="fas fa-plus"></i> Add New Item</h2>
+    <form id="partForm">
+      <input type="hidden" id="partId" value="">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="itemTypeSelect">Item Type <span class="required-star">*</span></label>
+          <select id="itemTypeSelect" required></select>
+        </div>
+        <div class="form-group">
+          <label for="partAssetCode">Asset ID (Auto or Custom)</label>
+          <input type="text" id="partAssetCode" placeholder="Auto-generated if left blank">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group" id="quantityGroup" style="display: none;">
+          <label for="partQuantity">Count <span class="required-star">*</span></label>
+          <input type="number" id="partQuantity" min="0" step="1" value="1">
+        </div>
+        <div class="form-group">
+          <label for="partLifecycleStatus">Lifecycle Status <span class="required-star">*</span></label>
+          <select id="partLifecycleStatus">
+            <option value="Active">Active / In Service</option>
+            <option value="Under Repair">Under Repair / RMA</option>
+            <option value="Scrapped">Scrapped / Decommissioned</option>
+          </select>
+        </div>
+      </div>
+      <div id="dynamicFields"></div>
+      <div class="form-row" style="margin-top: 1rem;">
+        <div class="form-group">
+          <label for="partZone">Zone</label>
+          <select id="partZone"><option value="">-- Select Zone --</option></select>
+        </div>
+        <div class="form-group">
+          <label for="partLocation">Location</label>
+          <select id="partLocation" disabled><option value="">-- Select Location --</option></select>
+        </div>
+        <div class="form-group">
+          <label for="partSubLocation">Sub-location</label>
+          <select id="partSubLocation" disabled><option value="">-- None --</option></select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancelModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="savePartBtn"><i class="fas fa-save"></i> Save Item</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- BULK EXCEL / CSV IMPORT & TEMPLATE MODAL                     -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="importModalOverlay">
+  <div class="modal" style="max-width:660px;">
+    <h2><i class="fas fa-file-excel"></i> Bulk Excel / CSV Import &amp; Templates</h2>
+    <p style="font-size:0.83rem;color:var(--text-muted);margin-bottom:1rem;">
+      Download a pre-formatted Excel (<code>.xlsx</code>) or CSV template with valid Item Types &amp; Zones, fill in your rows, and upload it to import in bulk.
+    </p>
+
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1.2rem;">
+      <button type="button" class="btn btn-success" id="downloadXlsxTemplateBtn">
+        <i class="fas fa-download"></i> Download Excel Template (.xlsx)
+      </button>
+      <button type="button" class="btn btn-outline" id="downloadCsvTemplateBtn">
+        <i class="fas fa-file-csv"></i> Download CSV Template (.csv)
+      </button>
+    </div>
+
+    <div class="dropzone" id="importDropzone">
+      <i class="fas fa-cloud-upload-alt"></i>
+      <p>Click to select or drag &amp; drop your .xlsx, .xls, or .csv file here</p>
+      <span>Columns supported: AssetID, ItemType, Quantity, Zone, Location, SubLocation, Make, Model, SerialNo, Category, Type, Capacity, Speed, ProcessorType, RamCapacity, StorageConfig, Condition, WarrantyDate</span>
+      <input type="file" id="importFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+    </div>
+
+    <div id="importPreviewBox" style="display:none;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;margin-bottom:1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+        <strong id="importFileName" style="font-size:0.85rem;color:#0f172a;"></strong>
+        <span id="importRowCount" class="item-type-tag">0 rows ready</span>
+      </div>
+      <div id="importValidationSummary" style="font-size:0.78rem;color:#475569;max-height:140px;overflow-y:auto;"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="closeImportModalBtn">Close</button>
+      <button type="button" class="btn btn-primary" id="confirmImportBtn" disabled><i class="fas fa-check"></i> Import Records</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- NEW REQUIREMENT REQUEST MODAL                                -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="requestModalOverlay">
+  <div class="modal" style="max-width:600px;">
+    <h2><i class="fas fa-hand-paper"></i> Submit Requirement Request</h2>
+    <form id="requestForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Item Type <span class="required-star">*</span></label>
+          <select id="reqItemType" required></select>
+        </div>
+        <div class="form-group">
+          <label>Required Quantity <span class="required-star">*</span></label>
+          <input type="number" id="reqQuantity" min="1" value="1" required>
+        </div>
+        <div class="form-group">
+          <label>Priority <span class="required-star">*</span></label>
+          <select id="reqPriority" required>
+            <option value="Normal">Normal</option>
+            <option value="High">High</option>
+            <option value="Urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Zone <span class="required-star">*</span></label>
+          <select id="reqZone" required><option value="">-- Select Zone --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Location <span class="required-star">*</span></label>
+          <select id="reqLocation" disabled required><option value="">-- Select Location --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Sub-location</label>
+          <select id="reqSubLocation" disabled><option value="">-- None --</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Specification / Remarks / Justification <span class="required-star">*</span></label>
+        <textarea id="reqNotes" rows="3" placeholder="e.g., Need 2 DDR4 8GB RAM sticks for counter PCs at Sagar court..." required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="closeRequestModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane"></i> Submit Request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- NEW STOCK TRANSFER MODAL (ADMIN & SUPER ADMIN)               -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="transferModalOverlay">
+  <div class="modal" style="max-width:620px;">
+    <h2><i class="fas fa-truck-moving" style="background:linear-gradient(135deg,var(--purple),var(--accent));"></i> Site-to-Site Stock Transfer</h2>
+    <form id="transferForm">
+      <div class="form-group">
+        <label>Select Asset / Stock Item to Move <span class="required-star">*</span></label>
+        <select id="transferItemSelect" required></select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Available Qty at Source</label>
+          <input type="text" id="transferAvailQty" readonly>
+        </div>
+        <div class="form-group">
+          <label>Quantity to Transfer <span class="required-star">*</span></label>
+          <input type="number" id="transferQtyInput" min="1" value="1" required>
+        </div>
+      </div>
+      <div class="dynamic-section-title"><i class="fas fa-map-signs"></i> Destination Site</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Destination Zone <span class="required-star">*</span></label>
+          <select id="transferDestZone" required><option value="">-- Select Zone --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Destination Location <span class="required-star">*</span></label>
+          <select id="transferDestLocation" disabled required><option value="">-- Select Location --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Sub-location</label>
+          <select id="transferDestSubLocation" disabled><option value="">-- None --</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Challan / Docket No.</label>
+          <input type="text" id="transferChallanNo" placeholder="e.g., CHL-2026-089">
+        </div>
+        <div class="form-group">
+          <label>Transfer Remarks <span class="required-star">*</span></label>
+          <input type="text" id="transferRemarks" placeholder="e.g., Shifted from Ruby to Barasat counter" required>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="closeTransferModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-exchange-alt"></i> Execute Transfer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- APPROVAL REMARKS & DISPATCH MODAL (SUPER ADMIN)              -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="approveModalOverlay">
+  <div class="modal" style="max-width:520px;">
+    <h2><i class="fas fa-check-circle" style="background:linear-gradient(135deg,var(--green),#059669);"></i> Approve &amp; Dispatch Details</h2>
+    <form id="approveForm">
+      <input type="hidden" id="approveReqId" value="">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Courier / Dispatch Mode</label>
+          <select id="approveCourierName">
+            <option value="">-- Optional / Hand Delivery --</option>
+            <option value="BlueDart">BlueDart</option>
+            <option value="DTDC">DTDC</option>
+            <option value="Delhivery">Delhivery</option>
+            <option value="India Post / Speed Post">India Post / Speed Post</option>
+            <option value="Trackon">Trackon</option>
+            <option value="Hand Delivery / Internal">Hand Delivery / Internal</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tracking / Docket Number</label>
+          <input type="text" id="approveTrackingNo" placeholder="e.g., BD-99281726">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Expected Dispatch / Delivery Date</label>
+        <input type="date" id="approveDispatchDate">
+      </div>
+      <div class="form-group">
+        <label>Approval Remarks / Instructions <span class="required-star">*</span></label>
+        <textarea id="approveRemarksInput" rows="3" placeholder="e.g., Approved from Head Office stock. Dispatched via DTDC, share receiving copy after installation." required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="closeApproveModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-success"><i class="fas fa-check"></i> Confirm Approval</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- CHANGE PASSWORD MODAL (SUPER ADMIN ONLY)                     -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="changePwdModalOverlay">
+  <div class="modal" style="max-width:440px;">
+    <h2><i class="fas fa-key"></i> Change Account Password</h2>
+    <form id="changePwdForm" autocomplete="off">
+      <div class="form-group">
+        <label>Current Password <span class="required-star">*</span></label>
+        <input type="password" id="currentPwdInput" placeholder="Enter current password" required>
+      </div>
+      <div class="form-group">
+        <label>New Password <span class="required-star">*</span></label>
+        <input type="password" id="newPwdInput" minlength="6" placeholder="Minimum 6 characters" required>
+      </div>
+      <div class="form-group">
+        <label>Confirm New Password <span class="required-star">*</span></label>
+        <input type="password" id="confirmPwdInput" minlength="6" placeholder="Re-enter new password" required>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="closeChangePwdBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Update Password</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- REJECT REASON MODAL (SUPER ADMIN)                            -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="rejectModalOverlay">
+  <div class="modal" style="max-width:480px;">
+    <h2><i class="fas fa-times-circle" style="background:linear-gradient(135deg,var(--red),#dc2626);"></i> Reject Requirement Request</h2>
+    <form id="rejectForm">
+      <input type="hidden" id="rejectReqId" value="">
+      <div class="form-group">
+        <label>Rejection Reason <span class="required-star">*</span></label>
+        <textarea id="rejectReasonInput" rows="3" placeholder="e.g., Stock already available at Sagar site, or duplicate request..." required></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="closeRejectModalBtn">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="background:linear-gradient(135deg,var(--red),#dc2626);"><i class="fas fa-ban"></i> Confirm Reject</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- MANAGE DATA & USERS MODAL (SUPER ADMIN)                      -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="manageModalOverlay">
+  <div class="modal" style="max-width:720px;">
+    <h2><i class="fas fa-cog"></i> Manage Master Data &amp; Users</h2>
+
+    <div class="manage-tabs">
+      <button class="manage-tab active" data-tab="types"><i class="fas fa-tags"></i> Item Types</button>
+      <button class="manage-tab" data-tab="zones"><i class="fas fa-map-marker-alt"></i> Zones</button>
+      <button class="manage-tab" data-tab="locations"><i class="fas fa-location-dot"></i> Locations</button>
+      <button class="manage-tab" data-tab="sublocations"><i class="fas fa-map-pin"></i> Sub-locations</button>
+      <button class="manage-tab" data-tab="users"><i class="fas fa-users-cog"></i> Users &amp; Roles</button>
+      <button class="manage-tab" data-tab="cloud"><i class="fas fa-cloud"></i> Google Sheets Sync</button>
+    </div>
+
+    <!-- ITEM TYPES TAB -->
+    <div class="manage-pane active" id="pane-types">
+      <div class="manage-list" id="typesList"></div>
+      <div class="add-inline-row">
+        <div class="form-group" style="flex:2;">
+          <label>New Item Type Name</label>
+          <input type="text" id="newTypeName" placeholder="e.g., PRINTER, ROUTER, UPS">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>Count Only?</label>
+          <select id="newTypeCountOnly">
+            <option value="no">No (has fields)</option>
+            <option value="yes">Yes (count only)</option>
+          </select>
+        </div>
+        <button class="add-inline-btn" id="addTypeBtn"><i class="fas fa-plus"></i> Add Type</button>
+      </div>
+      <div class="form-group" id="newTypeFieldsGroup" style="margin-top:0.75rem;">
+        <label>Fields (comma-separated, e.g., Make, Model, Serial No)</label>
+        <input type="text" id="newTypeFields" placeholder="Make, Model, Serial No">
+      </div>
+    </div>
+
+    <!-- ZONES TAB -->
+    <div class="manage-pane" id="pane-zones">
+      <div class="manage-list" id="zonesList"></div>
+      <div class="add-inline-row">
+        <div class="form-group">
+          <label>New Zone Name</label>
+          <input type="text" id="newZoneName" placeholder="e.g., Mumbai, Hyderabad">
+        </div>
+        <button class="add-inline-btn" id="addZoneBtn"><i class="fas fa-plus"></i> Add Zone</button>
+      </div>
+    </div>
+
+    <!-- LOCATIONS TAB -->
+    <div class="manage-pane" id="pane-locations">
+      <div class="hierarchy-selects">
+        <select id="locZoneSelect"><option value="">-- Select Zone --</option></select>
+      </div>
+      <div class="manage-list" id="locationsList"></div>
+      <div class="add-inline-row">
+        <div class="form-group">
+          <label>New Location Name</label>
+          <input type="text" id="newLocationName" placeholder="e.g., Andheri, Secunderabad">
+        </div>
+        <button class="add-inline-btn" id="addLocationBtn"><i class="fas fa-plus"></i> Add Location</button>
+      </div>
+    </div>
+
+    <!-- SUB-LOCATIONS TAB -->
+    <div class="manage-pane" id="pane-sublocations">
+      <div class="hierarchy-selects">
+        <select id="subZoneSelect"><option value="">-- Select Zone --</option></select>
+        <select id="subLocationSelect" disabled><option value="">-- Select Location --</option></select>
+      </div>
+      <div class="manage-list" id="sublocationsList"></div>
+      <div class="add-inline-row">
+        <div class="form-group">
+          <label>New Sub-location Name</label>
+          <input type="text" id="newSublocationName" placeholder="e.g., Floor 2, Room 101">
+        </div>
+        <button class="add-inline-btn" id="addSublocationBtn"><i class="fas fa-plus"></i> Add Sub-location</button>
+      </div>
+    </div>
+
+    <!-- USERS & ROLES TAB -->
+    <div class="manage-pane" id="pane-users">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.7rem;">
+        <div class="manage-sub" style="font-size:0.76rem;color:var(--text-muted);margin-bottom:0;">
+          <i class="fas fa-lock" style="color:var(--accent)"></i> Assign a <strong>Zone &amp; Location</strong> to lock a Viewer/User to that specific site.
+        </div>
+        <button type="button" class="btn btn-outline super-only" id="manageChangePwdBtn" style="padding:0.4rem 0.75rem;font-size:0.76rem;"><i class="fas fa-key" style="color:var(--accent);"></i> Change My Password</button>
+      </div>
+      <div class="manage-list" id="usersList"></div>
+      <div class="add-inline-row">
+        <div class="form-group">
+          <label>Display Name</label>
+          <input type="text" id="newUserDisplay" placeholder="e.g., Sagar Operator">
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="newUserUsername" placeholder="e.g., sagar_user">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="text" id="newUserPassword" placeholder="Password">
+        </div>
+        <div class="form-group">
+          <label>Role</label>
+          <select id="newUserRole">
+            <option value="Viewer">Viewer / User</option>
+            <option value="Admin">Admin</option>
+            <option value="Super Admin">Super Admin</option>
+          </select>
+        </div>
+      </div>
+      <div class="add-inline-row" style="border-top:none;padding-top:0.5rem;">
+        <div class="form-group">
+          <label>Assigned Zone (Site Lock)</label>
+          <select id="newUserZone"><option value="">-- All Zones (Unlocked) --</option></select>
+        </div>
+        <div class="form-group">
+          <label>Assigned Location (Optional)</label>
+          <select id="newUserLocation" disabled><option value="">-- All Locations in Zone --</option></select>
+        </div>
+        <button class="add-inline-btn" id="addUserBtn"><i class="fas fa-user-plus"></i> Add User</button>
+      </div>
+    </div>
+
+    <!-- CLOUD SYNC TAB -->
+    <div class="manage-pane" id="pane-cloud">
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:0.9rem 1rem;margin-bottom:1rem;font-size:0.8rem;color:#166534;line-height:1.5;">
+        <strong><i class="fas fa-link"></i> Live Multi-User Sync via Google Apps Script:</strong><br>
+        Paste your deployed Google Apps Script Web App URL below. Once connected, all Inventory, Requirement Requests, Users, Master Data, and Audit Logs automatically sync across all devices in real time.
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2;">
+          <label>Google Apps Script Web App URL</label>
+          <input type="url" id="cloudApiUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+        <div class="form-group" style="flex:1;">
+          <label>Secret API Key (Must match Apps Script)</label>
+          <input type="password" id="cloudApiSecretInput" placeholder="e.g., ECCEL_SEC_2026">
+        </div>
+      </div>
+      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <button type="button" class="btn btn-primary" id="saveCloudUrlBtn"><i class="fas fa-save"></i> Save &amp; Connect</button>
+        <button type="button" class="btn btn-success" id="pushCloudNowBtn"><i class="fas fa-cloud-upload-alt"></i> Push Local Data to Sheet</button>
+        <button type="button" class="btn btn-outline" id="pullCloudNowBtn"><i class="fas fa-cloud-download-alt"></i> Pull from Sheet</button>
+        <button type="button" class="btn btn-secondary" id="copyAppsScriptBtn"><i class="fas fa-code"></i> Copy Secured Apps Script</button>
+      </div>
+      <div id="cloudConnectionMsg" style="font-size:0.78rem;color:var(--text-muted);"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="clearAllInventoryBtn" style="margin-right:auto;color:var(--red);border-color:#fecaca;background:#fef2f2;"><i class="fas fa-trash-alt"></i> Clear All Inventory &amp; Requests</button>
+      <button type="button" class="btn btn-primary" id="closeManageBtn"><i class="fas fa-check"></i> Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- STOCK TRANSFER CHALLAN PRINT MODAL (v22.0)                   -->
+<!-- ============================================================ -->
+<div class="modal-overlay" id="challanModalOverlay">
+  <div class="modal" style="max-width:640px;">
+    <h2><i class="fas fa-file-invoice"></i> Stock Transfer Challan (v22.0)</h2>
+    <div id="challanPrintableArea" style="background:#ffffff;color:#0f172a;border-radius:14px;padding:1.4rem;border:1px solid #cbd5e1;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:0.8rem;margin-bottom:1rem;">
+        <div>
+          <div style="font-size:1.15rem;font-weight:800;color:#0f172a;">IT ASSET TRANSFER CHALLAN</div>
+          <div style="font-size:0.78rem;color:#475569;">IT Parts Tracker v22.0 · Multi-Site Movement Record</div>
+        </div>
+        <div style="text-align:right;font-size:0.8rem;">
+          <div><strong>Challan ID:</strong> <span id="chId"></span></div>
+          <div><strong>Date:</strong> <span id="chDate"></span></div>
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;min-width:0;margin-bottom:1rem;font-size:0.84rem;">
+        <thead>
+          <tr>
+            <th style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:0.5rem;">Asset / Item</th>
+            <th style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:0.5rem;">Type</th>
+            <th style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:0.5rem;">Qty</th>
+            <th style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:0.5rem;">From Site</th>
+            <th style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:0.5rem;">To Site</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td id="chItem" style="color:#0f172a;border:1px solid #cbd5e1;padding:0.55rem;font-weight:700;"></td>
+            <td id="chType" style="color:#0f172a;border:1px solid #cbd5e1;padding:0.55rem;"></td>
+            <td id="chQty" style="color:#0f172a;border:1px solid #cbd5e1;padding:0.55rem;font-weight:700;"></td>
+            <td id="chFrom" style="color:#0f172a;border:1px solid #cbd5e1;padding:0.55rem;"></td>
+            <td id="chTo" style="color:#0f172a;border:1px solid #cbd5e1;padding:0.55rem;font-weight:700;"></td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="font-size:0.82rem;line-height:1.5;color:#1e293b;margin-bottom:1.2rem;">
+        <div><strong>Docket / Reference No.:</strong> <span id="chDocket">—</span></div>
+        <div><strong>Remarks:</strong> <span id="chRemarks">—</span></div>
+        <div><strong>Authorized By:</strong> <span id="chBy">—</span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding-top:1.4rem;border-top:1px dashed #94a3b8;font-size:0.78rem;color:#475569;">
+        <div>Sender / Store Signature</div>
+        <div>Receiver / Site Stamp &amp; Signature</div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="closeChallanModalBtn">Close</button>
+      <button type="button" class="btn btn-primary" id="printChallanBtn"><i class="fas fa-print"></i> Print Challan</button>
+    </div>
+  </div>
+</div>
+
+<!-- BARCODE MODAL -->
+<div class="modal-overlay" id="barcodeModalOverlay">
+  <div class="modal">
+    <h2><i class="fas fa-barcode"></i> Item Barcode</h2>
+    <div class="barcode-preview-container">
+      <svg id="barcodeSvg"></svg>
+      <div class="barcode-label-info">
+        <div class="label-title" id="barcodeItemName">Item Name</div>
+        <div class="label-sub" id="barcodeItemMeta">Type · Serial No</div>
+        <div class="label-sub" id="barcodeItemLocation">Zone › Location</div>
+      </div>
+    </div>
+    <div class="barcode-format-select" id="barcodeFormatSelect">
+      <button data-format="CODE128" class="active">CODE128</button>
+      <button data-format="EAN13">EAN13</button>
+      <button data-format="UPC">UPC</button>
+      <button data-format="CODE39">CODE39</button>
+      <button data-format="ITF14">ITF14</button>
+    </div>
+    <div class="form-group">
+      <label for="barcodeValueInput">Barcode Value</label>
+      <input type="text" id="barcodeValueInput" readonly>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" id="closeBarcodeBtn">Close</button>
+      <button type="button" class="btn btn-primary" id="printSingleBarcodeBtn"><i class="fas fa-print"></i> Print Barcode</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT PREVIEW -->
+<div class="print-preview-overlay" id="printPreviewOverlay">
+  <div class="print-preview-modal">
+    <div class="print-preview-header">
+      <h3><i class="fas fa-print"></i> Print Preview (<span id="printCount">0</span> labels)</h3>
+      <div class="print-preview-actions">
+        <button class="btn btn-secondary" id="closePrintPreviewBtn">Close</button>
+        <button class="btn btn-primary" id="confirmPrintBtn"><i class="fas fa-print"></i> Print</button>
+      </div>
+    </div>
+    <div class="print-preview-body"><div class="print-grid" id="printGrid"></div></div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ============================================================
+    // DEFAULT MASTER DATA & USERS
+    // ============================================================
+    const DEFAULT_USERS = [
+      { username: 'superadmin', passwordHash: '4e4c56e4a15f89f05c2f4c72613da2a18c9665d4f0d6acce16415eb06f9be776', name: 'Super Admin', role: 'Super Admin', assignedZone: '', assignedLocation: '' },
+      { username: 'admin', passwordHash: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', name: 'IT Admin', role: 'Admin', assignedZone: '', assignedLocation: '' },
+      { username: 'viewer', passwordHash: '656d604dfdba41a262963cce53699bbc56cd7a2c0da1ad5ead45fc49214159d6', name: 'Site Requester', role: 'Viewer', assignedZone: '', assignedLocation: '' }
+    ];
+
+    const DEFAULT_LOCATION_DATA = {
+      "Kolkata High Court": {
+        "Kolkata_SBI": [], "Kolkata_City Seassion": [], "Kolkata_City Civil": [],
+        "Cochbehar": [], "Alipurduar": [], "Jhargram": [], "East Tamluk": []
+      },
+      "Kolkata": { "Ankurhati": [] },
+      "REWA": { "Rewa": [], "Satna": [], "Siddhi": [], "Maihar": [], "Singrauli": [] },
+      "Sagar": {
+        "Chattarpur": [], "Sagar": ["Deori", "Khurai", "Raheli"],
+        "Tikamgarh": [], "Damoh": [], "Hatta": [], "Panna": []
+      },
+      "Ujjain": {
+        "Ujjain": ["Mahitpur", "Badnagar", "Khachrod"],
+        "Mandsaur": ["Sitamau", "Narayangarh"],
+        "Agarmalwa": ["Susner"], "Ratlam": [], "Jaora": [], "Sajapur": [], "Neemuch": []
+      },
+      "Jharkhand": { "Bokaro": [], "Gumla": [], "Dhanbad": [], "Jamtara": [], "Tenughat": [] },
+      "Chattisgarh": {
+        "Mungeli": [], "Durg": [], "Baloda Bazar": [], "Kanker": [],
+        "Kwardha": [], "Mahasamaund": [], "Janjgeirchampa": [], "Rajnandgaon": []
+      },
+      "Ambikapur": { "Baikunphpur": [], "Surajpur": [], "Jashpur": [], "Balrampur": [] },
+      "PATNA": { "Patna_CITY": [], "Patna_LCPC": [] },
+      "Lucknow": { "LCK_SBI": [] },
+      "Jabalpur": { "Jabalpur_SBI": [] }
+    };
+
+    const DEFAULT_ITEM_TYPES = {
+      "SCANNER": { label: "Scanner", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., HP" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., ScanJet Pro" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" },
+        { key: "warrantyDate", label: "Warranty Date", type: "date", required: false }
+      ]},
+      "CPU": { label: "CPU", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., Dell" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., OptiPlex 7090" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "KEYBOARD": { label: "Keyboard", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., Logitech" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., K120" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "MOUSE": { label: "Mouse", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., Logitech" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., M90" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "MONITOR": { label: "Monitor", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., Dell" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., P2419H" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "SERVER": { label: "Server", isCountBased: false, fields: [
+        { key: "make", label: "Make", type: "text", required: true, placeholder: "e.g., HP" },
+        { key: "model", label: "Model", type: "text", required: true, placeholder: "e.g., ProLiant DL380" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" },
+        { key: "processorType", label: "Processor Type", type: "text", required: false, placeholder: "e.g., Xeon E5-2620" },
+        { key: "ramCapacity", label: "RAM Capacity", type: "text", required: false, placeholder: "e.g., 64GB" },
+        { key: "storageConfig", label: "Storage Config", type: "text", required: false, placeholder: "e.g., 2x480GB SSD RAID1" },
+        { key: "condition", label: "Condition", type: "select", required: false, options: ["", "New", "Good", "Fair", "Poor", "Needs Repair"] }
+      ]},
+      "RAM": { label: "RAM", isCountBased: false, fields: [
+        { key: "category", label: "Category", type: "select", required: true, options: ["DDR3", "DDR4", "DDR5", "Other"] },
+        { key: "type", label: "Type", type: "text", required: true, placeholder: "e.g., UDIMM" },
+        { key: "capacity", label: "Capacity", type: "text", required: true, placeholder: "e.g., 16GB" },
+        { key: "speed", label: "Speed", type: "text", required: true, placeholder: "e.g., 3200MHz" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "HDD": { label: "HDD", isCountBased: false, fields: [
+        { key: "category", label: "Category", type: "select", required: true, options: ["SATA", "SAS", "IDE", "Other"] },
+        { key: "type", label: "Type", type: "text", required: true, placeholder: "e.g., 3.5 inch" },
+        { key: "capacity", label: "Capacity", type: "text", required: true, placeholder: "e.g., 1TB" },
+        { key: "speed", label: "Speed", type: "text", required: true, placeholder: "e.g., 7200 RPM" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "SSD": { label: "SSD", isCountBased: false, fields: [
+        { key: "category", label: "Category", type: "select", required: true, options: ["SATA", "NVMe", "M.2", "Other"] },
+        { key: "type", label: "Type", type: "text", required: true, placeholder: "e.g., 2.5 inch" },
+        { key: "capacity", label: "Capacity", type: "text", required: true, placeholder: "e.g., 500GB" },
+        { key: "speed", label: "Speed", type: "text", required: true, placeholder: "e.g., 550 MB/s" },
+        { key: "srNo", label: "Serial No", type: "text", required: true, placeholder: "Serial number" }
+      ]},
+      "POWER CABLE": { label: "Power Cable", isCountBased: true, fields: [] },
+      "VGA": { label: "VGA", isCountBased: true, fields: [] },
+      "Scanner USB": { label: "Scanner USB", isCountBased: true, fields: [] }
+    };
+
+    const seedItems = [];
+    const seedRequests = [];
+
+    // ============================================================
+    // APPLICATION STATE
+    // ============================================================
+    let USERS = [];
+    let currentUser = null;
+    let LOCATION_DATA = {};
+    let ITEM_TYPES = {};
+    let items = [];
+    let requests = [];
+    let transfers = [];
+    let auditLogs = [];
+    let parsedImportRows = [];
+    let currentAuditCat = 'all';
+    let auditSearchQuery = '';
+
+    let currentStockFilter = 'all';
+    let currentReqFilter = 'all';
+    let searchQuery = '';
+    let viewMode = 'flat';
+    let zoneFilterVal = '', locationFilterVal = '', subLocationFilterVal = '', typeFilterVal = '';
+    let selectedIds = new Set();
+    let currentBarcodeItem = null;
+    let currentBarcodeFormat = 'CODE128';
+    let stockChartInstance = null, typeChartInstance = null, zoneChartInstance = null;
+    let CLOUD_API_URL = localStorage.getItem('it_tracker_cloud_url') || '';
+
+    // ============================================================
+    // CRYPTOGRAPHIC SECURITY, ANTI-SPOOFING & SERVER AUTH HELPERS
+    // ============================================================
+    let CLOUD_API_SECRET = localStorage.getItem('it_tracker_cloud_secret') || '';
+    let failedLoginAttempts = 0;
+    let loginLockUntil = 0;
+
+    async function sha256(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function computeSessionSignature(userObj) {
+      const raw = `${userObj.username}|${userObj.role}|${userObj.assignedZone || ''}|${userObj.assignedLocation || ''}|${navigator.userAgent}|IT_V9_GUARD`;
+      return await sha256(raw);
+    }
+
+    async function verifyStoredSession() {
+      const savedSession = sessionStorage.getItem('it_tracker_session');
+      if (!savedSession) return null;
+      try {
+        const parsed = JSON.parse(savedSession);
+        if (!parsed || !parsed.sig) return null;
+        const expectedSig = await computeSessionSignature(parsed);
+        if (parsed.sig !== expectedSig) {
+          sessionStorage.removeItem('it_tracker_session');
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        sessionStorage.removeItem('it_tracker_session');
+        return null;
+      }
+    }
+
+    let isSyncing = false;
+
+    const $ = id => document.getElementById(id);
+
+    // ============================================================
+    // GOOGLE SHEETS LIVE CLOUD SYNC ENGINE
+    // ============================================================
+    function updateCloudBadge(text, color = 'var(--green)') {
+      const el = $('cloudSyncStatus');
+      if (el) el.innerHTML = `<span style="color:${color};font-weight:700;">${text}</span>`;
+    }
+
+    async function pullFromCloud(silent = false) {
+      if (!CLOUD_API_URL) {
+        updateCloudBadge('Auto-Sync Off', 'var(--text-muted)');
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      updateCloudBadge('Syncing...', 'var(--amber)');
+      try {
+        const res = await fetch(CLOUD_API_URL + '?action=getAll&key=' + encodeURIComponent(CLOUD_API_SECRET) + '&t=' + Date.now());
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          if (Array.isArray(data.items)) { items = data.items; localStorage.setItem('it_parts_tracker_v9_blank', JSON.stringify(items)); }
+          if (Array.isArray(data.requests)) { requests = data.requests; localStorage.setItem('it_tracker_requests_v9_blank', JSON.stringify(requests)); }
+          if (Array.isArray(data.users) && data.users.length) { USERS = data.users; localStorage.setItem('it_tracker_users', JSON.stringify(USERS)); }
+          if (data.locations && Object.keys(data.locations).length) { LOCATION_DATA = data.locations; localStorage.setItem('it_parts_locations', JSON.stringify(LOCATION_DATA)); }
+          if (data.types && Object.keys(data.types).length) { ITEM_TYPES = data.types; localStorage.setItem('it_parts_types', JSON.stringify(ITEM_TYPES)); }
+          if (Array.isArray(data.auditLogs)) { auditLogs = data.auditLogs; localStorage.setItem('it_tracker_audit_v9_blank', JSON.stringify(auditLogs)); }
+
+          populateAllDropdowns();
+          render();
+          renderRequests();
+          renderAuditLogs();
+          updateCloudBadge('Live Auto-Sync', 'var(--green)');
+          if (!silent) alert('Synced latest data from Google Sheets!');
+        } else {
+          updateCloudBadge('Sync Error', 'var(--red)');
+          if (!silent) alert('Cloud response error: ' + (data.message || 'Invalid response'));
+        }
+      } catch (err) {
+        updateCloudBadge('Offline / Local', 'var(--amber)');
+        if (!silent) alert('Could not connect to Google Sheets URL. Check deployment permissions (Anyone).');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function pushToCloud(silent = true) {
+      if (!CLOUD_API_URL) return;
+      updateCloudBadge('Saving...', 'var(--amber)');
+      try {
+        const payload = {
+          action: 'saveAll',
+          apiSecret: CLOUD_API_SECRET,
+          actorRole: currentUser ? currentUser.role : '',
+          items,
+          requests,
+          users: USERS,
+          locations: LOCATION_DATA,
+          types: ITEM_TYPES,
+          auditLogs
+        };
+        await fetch(CLOUD_API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        updateCloudBadge('Live Auto-Sync', 'var(--green)');
+        if (!silent) alert('All local data pushed to Google Sheets successfully!');
+      } catch (err) {
+        updateCloudBadge('Sync Failed', 'var(--red)');
+        if (!silent) alert('Failed to push data to Google Sheets.');
+      }
+    }
+
+    const APPS_SCRIPT_TEMPLATE = `// ============================================================
+// SECURED GOOGLE APPS SCRIPT BACKEND (IT TRACKER v9.0)
+// 1. Change API_SECRET below to your own strong secret key.
+// 2. Enter the same Secret Key in the dashboard's Google Sheets Sync tab.
+// 3. Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone
+// ============================================================
+const API_SECRET = 'CHANGE_ME_STRONG_SECRET_2026';
+
+function doGet(e) {
+  const key = (e && e.parameter && e.parameter.key) || '';
+  if (key !== API_SECRET) {
+    return jsonResponse_({ status: 'error', message: 'Unauthorized: Invalid API Secret Key' });
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = getOrCreateSheet_(ss, 'Tracker_DB');
+  const raw = sheet.getRange('A1').getValue();
+  if (!raw) {
+    return jsonResponse_({ status: 'ok', empty: true });
+  }
+  const parsed = JSON.parse(raw);
+  // Strip password hashes before sending data to client browsers!
+  if (Array.isArray(parsed.users)) {
+    parsed.users = parsed.users.map(u => ({
+      username: u.username,
+      name: u.name,
+      role: u.role,
+      assignedZone: u.assignedZone || '',
+      assignedLocation: u.assignedLocation || ''
+    }));
+  }
+  return jsonResponse_(parsed);
+}
+
+function doPost(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const body = JSON.parse(e.postData.contents);
+  if ((body.apiSecret || '') !== API_SECRET) {
+    return jsonResponse_({ status: 'error', message: 'Unauthorized: Invalid API Secret Key' });
+  }
+
+  const dbSheet = getOrCreateSheet_(ss, 'Tracker_DB');
+  const raw = dbSheet.getRange('A1').getValue();
+  const db = raw ? JSON.parse(raw) : { status: 'ok', items: [], requests: [], users: [], locations: {}, types: {}, auditLogs: [] };
+
+  // Server-side login check
+  if (body.action === 'login') {
+    const found = (db.users || []).find(u => u.username === body.username && u.passwordHash === body.passwordHash);
+    if (!found) {
+      return jsonResponse_({ status: 'error', message: 'Invalid credentials' });
+    }
+    return jsonResponse_({
+      status: 'ok',
+      user: {
+        username: found.username,
+        name: found.name,
+        role: found.role,
+        assignedZone: found.assignedZone || '',
+        assignedLocation: found.assignedLocation || ''
+      }
+    });
+  }
+
+  // Server-side Role Enforcement
+  const role = body.actorRole || '';
+  if (role === 'Viewer') {
+    // Viewers can ONLY submit new requirement requests, never modify inventory or users
+    db.requests = body.requests || db.requests;
+  } else if (role === 'Admin') {
+    // Admins can update inventory & requests, but CANNOT overwrite users or master locations
+    db.items = body.items || db.items;
+    db.requests = body.requests || db.requests;
+    db.auditLogs = body.auditLogs || db.auditLogs;
+  } else if (role === 'Super Admin') {
+    db.items = body.items || [];
+    db.requests = body.requests || [];
+    // Preserve existing passwordHashes if client stripped them
+    if (Array.isArray(body.users)) {
+      db.users = body.users.map(incoming => {
+        const existing = (db.users || []).find(x => x.username === incoming.username);
+        return Object.assign({}, incoming, {
+          passwordHash: incoming.passwordHash || (existing ? existing.passwordHash : '')
+        });
+      });
+    }
+    db.locations = body.locations || db.locations;
+    db.types = body.types || db.types;
+    db.auditLogs = body.auditLogs || [];
+  } else {
+    return jsonResponse_({ status: 'error', message: 'Forbidden role' });
+  }
+
+  db.status = 'ok';
+  db.updatedAt = new Date().toISOString();
+  dbSheet.getRange('A1').setValue(JSON.stringify(db));
+
+  writeReadableTab_(ss, 'Inventory_Live', db.items || [], ['assetCode','itemType','quantity','zone','location','subLocation']);
+  writeReadableTab_(ss, 'Requests_Live', db.requests || [], ['id','date','requestedBy','itemType','quantity','zone','location','priority','status','reviewedBy','approvalRemarks','rejectReason','courierName','trackingNo']);
+
+  return jsonResponse_({ status: 'ok' });
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function getOrCreateSheet_(ss, name) {
+  let s = ss.getSheetByName(name);
+  if (!s) s = ss.insertSheet(name);
+  return s;
+}
+
+function writeReadableTab_(ss, name, rows, cols) {
+  const s = getOrCreateSheet_(ss, name);
+  s.clearContents();
+  if (!rows.length) { s.appendRow(cols); return; }
+  const data = [cols];
+  rows.forEach(r => data.push(cols.map(c => r[c] !== undefined ? r[c] : '')));
+  s.getRange(1, 1, data.length, cols.length).setValues(data);
+}`;
+
+    // ============================================================
+    // STORAGE HELPERS
+    // ============================================================
+    function loadAllData() {
+      try { USERS = JSON.parse(localStorage.getItem('it_tracker_users')) || JSON.parse(JSON.stringify(DEFAULT_USERS)); }
+      catch (e) { USERS = JSON.parse(JSON.stringify(DEFAULT_USERS)); }
+
+      try { LOCATION_DATA = JSON.parse(localStorage.getItem('it_parts_locations')) || JSON.parse(JSON.stringify(DEFAULT_LOCATION_DATA)); }
+      catch (e) { LOCATION_DATA = JSON.parse(JSON.stringify(DEFAULT_LOCATION_DATA)); }
+
+      try { ITEM_TYPES = JSON.parse(localStorage.getItem('it_parts_types')) || JSON.parse(JSON.stringify(DEFAULT_ITEM_TYPES)); }
+      catch (e) { ITEM_TYPES = JSON.parse(JSON.stringify(DEFAULT_ITEM_TYPES)); }
+
+      try {
+        const storedItems = localStorage.getItem('it_parts_tracker_v9_blank');
+        items = storedItems ? JSON.parse(storedItems) : [...seedItems];
+      } catch (e) { items = [...seedItems]; }
+      items = items.map((i, idx) => ({
+        ...i,
+        id: i.id || generateId(),
+        assetCode: i.assetCode || generateAssetCode(i.itemType, idx + 1),
+        attrs: i.attrs || {},
+        quantity: i.quantity !== undefined ? i.quantity : 1,
+        lifecycleStatus: i.lifecycleStatus || 'Active'
+      }));
+
+      try {
+        const storedReqs = localStorage.getItem('it_tracker_requests_v9_blank');
+        requests = storedReqs ? JSON.parse(storedReqs) : [...seedRequests];
+      } catch (e) { requests = [...seedRequests]; }
+
+      try {
+        transfers = JSON.parse(localStorage.getItem('it_tracker_transfers_v9_blank')) || [];
+      } catch (e) { transfers = []; }
+
+      try {
+        auditLogs = JSON.parse(localStorage.getItem('it_tracker_audit_v9_blank')) || [];
+      } catch (e) { auditLogs = []; }
+
+      currentUser = null;
+    }
+
+    function saveUsers() { localStorage.setItem('it_tracker_users', JSON.stringify(USERS)); pushToCloud(true); }
+    function saveLocations() { localStorage.setItem('it_parts_locations', JSON.stringify(LOCATION_DATA)); pushToCloud(true); }
+    function saveTypes() { localStorage.setItem('it_parts_types', JSON.stringify(ITEM_TYPES)); pushToCloud(true); }
+    function saveItems() { localStorage.setItem('it_parts_tracker_v9_blank', JSON.stringify(items)); pushToCloud(true); }
+    function saveRequests() { localStorage.setItem('it_tracker_requests_v9_blank', JSON.stringify(requests)); pushToCloud(true); }
+    function saveTransfers() { localStorage.setItem('it_tracker_transfers_v9_blank', JSON.stringify(transfers)); pushToCloud(true); }
+    function saveAuditLogs() { localStorage.setItem('it_tracker_audit_v9_blank', JSON.stringify(auditLogs)); }
+    function logAudit(module, action, details) {
+      const actor = currentUser ? `${currentUser.name} (${currentUser.role})` : 'System';
+      const now = new Date();
+      const ts = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 8);
+      auditLogs.unshift({ id: generateId(), timestamp: ts, actor, module, action, details });
+      if (auditLogs.length > 500) auditLogs.length = 500;
+      saveAuditLogs();
+      if ($('navAuditCount')) $('navAuditCount').textContent = auditLogs.length;
+    }
+    function renderAuditLogs() {
+      if ($('navAuditCount')) $('navAuditCount').textContent = auditLogs.length;
+      const filtered = auditLogs.filter(l => {
+        if (currentAuditCat !== 'all' && l.module !== currentAuditCat) return false;
+        if (auditSearchQuery.trim() !== '') {
+          const q = auditSearchQuery.toLowerCase();
+          return [l.timestamp, l.actor, l.module, l.action, l.details].some(x => String(x).toLowerCase().includes(q));
+        }
+        return true;
+      });
+      const tbody = $('auditTableBody');
+      if (!tbody) return;
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        $('emptyAuditState').style.display = 'block';
+        return;
+      }
+      $('emptyAuditState').style.display = 'none';
+      tbody.innerHTML = filtered.map(l => {
+        const modColor = l.module === 'Request' ? 'var(--pink)' : l.module === 'Master' ? 'var(--amber)' : 'var(--accent)';
+        return `
+          <tr>
+            <td style="font-family:monospace;font-size:0.78rem;white-space:nowrap;">${escapeHtml(l.timestamp)}</td>
+            <td><strong>${escapeHtml(l.actor)}</strong></td>
+            <td><span class="item-type-tag" style="color:${modColor};border-color:#e2e8f0;background:#f8fafc;">${escapeHtml(l.module)}</span></td>
+            <td><strong>${escapeHtml(l.action)}</strong></td>
+            <td class="attr-value">${escapeHtml(l.details)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    // ============================================================
+    // AUTH & ROLE-BASED ACCESS CONTROL (RBAC)
+    // ============================================================
+    function isSuperAdmin() { return currentUser && currentUser.role === 'Super Admin'; }
+    function isAdminOrAbove() { return currentUser && (currentUser.role === 'Super Admin' || currentUser.role === 'Admin'); }
+
+    function applyRolePermissions() {
+      if (!currentUser) {
+        $('loginOverlay').classList.remove('hidden');
+        return;
+      }
+      $('loginOverlay').classList.add('hidden');
+      $('sidebarUserName').textContent = currentUser.name;
+      const roleBadge = $('sidebarUserRole');
+      roleBadge.textContent = currentUser.role;
+      roleBadge.className = 'role-badge ' + (
+        currentUser.role === 'Super Admin' ? 'role-super' :
+        currentUser.role === 'Admin' ? 'role-admin' : 'role-viewer'
+      );
+
+      document.querySelectorAll('.super-only').forEach(el => {
+        el.style.display = isSuperAdmin() ? '' : 'none';
+      });
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = isAdminOrAbove() ? '' : 'none';
+      });
+
+      if (isSuperAdmin()) {
+        $('roleSubtitle').textContent = 'Super Admin: Master configuration, user management, inventory & request approvals';
+        $('reqRoleNote').innerHTML = '<i class="fas fa-crown" style="color:var(--purple)"></i> <strong>Super Admin Access:</strong> You can Approve, Reject, or Fulfill user requests.';
+      } else if (isAdminOrAbove()) {
+        $('roleSubtitle').textContent = 'Admin: Inventory management, bulk Excel import/export & barcode printing';
+        $('reqRoleNote').innerHTML = '<i class="fas fa-info-circle" style="color:var(--accent)"></i> Only <strong>Super Admin</strong> can approve or reject requirement requests.';
+      } else {
+        const lock = getUserSiteLock();
+        if (lock) {
+          const siteLabel = lock.location ? `${lock.zone} › ${lock.location}` : lock.zone;
+          $('roleSubtitle').innerHTML = `Site-Locked User (<strong style="color:var(--accent);">${escapeHtml(siteLabel)}</strong>) · View site stock &amp; submit requests`;
+          $('reqRoleNote').innerHTML = `<i class="fas fa-lock" style="color:var(--accent)"></i> <strong>Assigned Site Lock:</strong> You can view &amp; raise requests for <strong>${escapeHtml(siteLabel)}</strong>.`;
+          zoneFilterVal = lock.zone;
+          $('zoneFilter').value = lock.zone;
+          $('zoneFilter').disabled = true;
+          populateLocationDropdown($('locationFilter'), lock.zone, 'All Locations', lock.location);
+          if (lock.location) {
+            locationFilterVal = lock.location;
+            $('locationFilter').value = lock.location;
+            $('locationFilter').disabled = true;
+            populateSubLocationDropdown($('subLocationFilter'), lock.zone, lock.location, 'All Sub-locations', '');
+          }
+        } else {
+          $('roleSubtitle').textContent = 'Viewer / User: Read-only inventory view · Submit requests & track approval status';
+          $('reqRoleNote').innerHTML = '<i class="fas fa-user-check" style="color:var(--accent)"></i> <strong>User Mode:</strong> Submit requests here and track your Super Admin approval status.';
+          $('zoneFilter').disabled = false;
+        }
+      }
+
+      render();
+      renderRequests();
+      renderTransfers();
+      renderAuditLogs();
+    }
+
+    // ============================================================
+    // UTILITIES
+    // ============================================================
+    function generateId() { return Date.now() + '-' + Math.random().toString(36).substr(2, 7); }
+    function generateAssetCode(type, seq = null) {
+      const prefix = (type || 'AST').replace(/[^A-Za-z0-9]/g, '').substring(0, 3).toUpperCase().padEnd(3, 'X');
+      const num = seq !== null ? String(seq).padStart(3, '0') : String(Math.floor(100 + Math.random() * 900));
+      return `AST-${prefix}-${num}`;
+    }
+    function getStockStatus(q) { if (q <= 0) return 'out'; if (q <= 3) return 'low'; return 'ok'; }
+    function getWarrantyInfo(item) {
+      const wDateStr = item.attrs && item.attrs.warrantyDate;
+      if (!wDateStr) return { status: 'none', days: null, text: '' };
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const wDate = new Date(wDateStr);
+      if (isNaN(wDate.getTime())) return { status: 'none', days: null, text: '' };
+      const diffDays = Math.ceil((wDate - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return { status: 'expired', days: diffDays, text: `Expired (${Math.abs(diffDays)}d ago)` };
+      if (diffDays <= 30) return { status: 'expiring', days: diffDays, text: `Expires in ${diffDays}d` };
+      return { status: 'valid', days: diffDays, text: `Valid till ${wDateStr}` };
+    }
+
+    function getUserSiteLock() {
+      if (!currentUser || currentUser.role !== 'Viewer') return null;
+      if (!currentUser.assignedZone) return null;
+      return { zone: currentUser.assignedZone, location: currentUser.assignedLocation || '' };
+    }
+    function escapeHtml(t) { if (!t && t !== 0) return ''; const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function getItemTypeInfo(type) { return ITEM_TYPES[type] || { label: type, isCountBased: true, fields: [] }; }
+    function getBarcodeValue(item) {
+      const info = getItemTypeInfo(item.itemType);
+      if (!info.isCountBased && item.attrs && item.attrs.srNo) return sanitizeBarcodeValue(item.attrs.srNo);
+      return sanitizeBarcodeValue(item.assetCode || ('IT' + item.id.substring(0, 8).toUpperCase()));
+    }
+    function sanitizeBarcodeValue(v) { return String(v).replace(/[^A-Za-z0-9\-_\.]/g, '').substring(0, 40) || 'UNKNOWN'; }
+    function getItemLabel(item) {
+      const info = getItemTypeInfo(item.itemType);
+      if (!info.isCountBased && item.attrs) {
+        const p = [];
+        if (item.attrs.make) p.push(item.attrs.make);
+        if (item.attrs.model) p.push(item.attrs.model);
+        if (p.length) return p.join(' ');
+        if (item.attrs.srNo) return item.attrs.srNo;
+      }
+      return info.label;
+    }
+    function getItemSubtitle(item) {
+      const info = getItemTypeInfo(item.itemType);
+      if (!info.isCountBased && item.attrs && item.attrs.srNo) return 'S/N: ' + item.attrs.srNo;
+      return `${item.assetCode || ''} · Qty: ${item.quantity || 1}`;
+    }
+    function getLocationLabel(item) {
+      const p = [];
+      if (item.zone) p.push(item.zone);
+      if (item.location) p.push(item.location);
+      if (item.subLocation) p.push(item.subLocation);
+      return p.join(' › ') || 'No location';
+    }
+
+    // ============================================================
+    // DROPDOWN POPULATORS
+    // ============================================================
+    function populateZoneDropdown(selectEl, placeholder = '-- Select Zone --', selected = '') {
+      selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+      Object.keys(LOCATION_DATA).sort().forEach(zone => {
+        const opt = document.createElement('option'); opt.value = zone; opt.textContent = zone;
+        if (zone === selected) opt.selected = true; selectEl.appendChild(opt);
+      });
+    }
+    function populateLocationDropdown(selectEl, zone, placeholder = '-- Select Location --', selected = '') {
+      selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+      if (!zone || !LOCATION_DATA[zone]) { selectEl.disabled = true; return; }
+      selectEl.disabled = false;
+      Object.keys(LOCATION_DATA[zone]).sort().forEach(loc => {
+        const opt = document.createElement('option'); opt.value = loc; opt.textContent = loc;
+        if (loc === selected) opt.selected = true; selectEl.appendChild(opt);
+      });
+    }
+    function populateSubLocationDropdown(selectEl, zone, location, placeholder = '-- None --', selected = '') {
+      selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+      if (!zone || !location || !LOCATION_DATA[zone] || !LOCATION_DATA[zone][location]) { selectEl.disabled = true; return; }
+      const subs = LOCATION_DATA[zone][location];
+      if (subs.length === 0) { selectEl.disabled = true; return; }
+      selectEl.disabled = false;
+      subs.slice().sort().forEach(sub => {
+        const opt = document.createElement('option'); opt.value = sub; opt.textContent = sub;
+        if (sub === selected) opt.selected = true; selectEl.appendChild(opt);
+      });
+    }
+    function populateTypeDropdown(selectEl, placeholder = '-- Select item type --', selected = '') {
+      selectEl.innerHTML = `<option value="">${placeholder}</option>`;
+      Object.keys(ITEM_TYPES).forEach(type => {
+        const opt = document.createElement('option'); opt.value = type; opt.textContent = ITEM_TYPES[type].label;
+        if (type === selected) opt.selected = true; selectEl.appendChild(opt);
+      });
+    }
+
+    // ============================================================
+    // EXCEL / CSV TEMPLATE DOWNLOAD, BULK IMPORT & BULK EXPORT
+    // ============================================================
+    function downloadExcelTemplate() {
+      const sampleRows = [
+        {
+          AssetID: 'AST-SCN-101', ItemType: 'SCANNER', Quantity: 1,
+          Zone: 'Kolkata High Court', Location: 'Kolkata_SBI', SubLocation: '',
+          Make: 'HP', Model: 'ScanJet Pro 2600', SerialNo: 'HP-SCN-9001',
+          Category: '', Type: '', Capacity: '', Speed: '',
+          ProcessorType: '', RamCapacity: '', StorageConfig: '', Condition: '', WarrantyDate: '2027-12-31'
+        },
+        {
+          AssetID: 'AST-RAM-102', ItemType: 'RAM', Quantity: 5,
+          Zone: 'Sagar', Location: 'Sagar', SubLocation: 'Deori',
+          Make: '', Model: '', SerialNo: 'KNG-DDR4-882',
+          Category: 'DDR4', Type: 'UDIMM', Capacity: '8GB', Speed: '3200MHz',
+          ProcessorType: '', RamCapacity: '', StorageConfig: '', Condition: '', WarrantyDate: ''
+        },
+        {
+          AssetID: 'AST-PWR-103', ItemType: 'POWER CABLE', Quantity: 25,
+          Zone: 'PATNA', Location: 'Patna_CITY', SubLocation: '',
+          Make: '', Model: '', SerialNo: '',
+          Category: '', Type: '', Capacity: '', Speed: '',
+          ProcessorType: '', RamCapacity: '', StorageConfig: '', Condition: '', WarrantyDate: ''
+        }
+      ];
+
+      const validTypesRef = Object.keys(ITEM_TYPES).map(k => ({
+        Valid_ItemType: k,
+        Mode: ITEM_TYPES[k].isCountBased ? 'Count Only' : 'Detailed Fields',
+        Expected_Fields: ITEM_TYPES[k].fields.map(f => f.label).join(', ') || 'Quantity only'
+      }));
+
+      const validZonesRef = [];
+      Object.keys(LOCATION_DATA).sort().forEach(z => {
+        const locs = Object.keys(LOCATION_DATA[z]);
+        if (locs.length === 0) validZonesRef.push({ Zone: z, Location: '', SubLocations: '' });
+        locs.forEach(l => {
+          validZonesRef.push({ Zone: z, Location: l, SubLocations: (LOCATION_DATA[z][l] || []).join(', ') });
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+      const wsTemplate = XLSX.utils.json_to_sheet(sampleRows);
+      const wsTypes = XLSX.utils.json_to_sheet(validTypesRef);
+      const wsZones = XLSX.utils.json_to_sheet(validZonesRef);
+
+      XLSX.utils.book_append_sheet(wb, wsTemplate, 'Import_Template');
+      XLSX.utils.book_append_sheet(wb, wsTypes, 'Valid_Item_Types');
+      XLSX.utils.book_append_sheet(wb, wsZones, 'Valid_Zones_Locations');
+      XLSX.writeFile(wb, 'IT_Parts_Import_Template.xlsx');
+    }
+
+    function downloadCsvTemplate() {
+      const headers = ['AssetID','ItemType','Quantity','Zone','Location','SubLocation','Make','Model','SerialNo','Category','Type','Capacity','Speed','ProcessorType','RamCapacity','StorageConfig','Condition','WarrantyDate'];
+      const row1 = ['AST-SCN-101','SCANNER','1','Kolkata High Court','Kolkata_SBI','','HP','ScanJet Pro 2600','HP-SCN-9001','','','','','','','','','2027-12-31'];
+      const row2 = ['AST-PWR-102','POWER CABLE','20','PATNA','Patna_CITY','','','','','','','','','','','','',''];
+      const csv = [headers.join(','), row1.join(','), row2.join(',')].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'IT_Parts_Import_Template.csv';
+      a.click();
+    }
+
+    function handleImportFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+          parsedImportRows = [];
+          const warnings = [];
+
+          rawRows.forEach((row, idx) => {
+            const rawType = String(row.ItemType || row['Item Type'] || '').trim();
+            if (!rawType) return;
+
+            const matchedKey = Object.keys(ITEM_TYPES).find(k => k.toLowerCase() === rawType.toLowerCase()) || rawType.toUpperCase();
+            if (!ITEM_TYPES[matchedKey]) {
+              warnings.push(`Row ${idx + 2}: Unknown ItemType "${rawType}" (will be added as count-based unless created in Manage Data).`);
+            }
+
+            const qty = parseInt(row.Quantity || row.Qty || 1, 10);
+            const attrs = {};
+            const fieldMap = {
+              make: row.Make, model: row.Model, srNo: row.SerialNo || row['Serial No'] || row.SrNo,
+              category: row.Category, type: row.Type, capacity: row.Capacity, speed: row.Speed,
+              processorType: row.ProcessorType || row['Processor Type'],
+              ramCapacity: row.RamCapacity || row['RAM Capacity'],
+              storageConfig: row.StorageConfig || row['Storage Config'],
+              condition: row.Condition, warrantyDate: row.WarrantyDate || row['Warranty Date']
+            };
+            Object.keys(fieldMap).forEach(k => {
+              if (fieldMap[k] !== undefined && String(fieldMap[k]).trim() !== '') {
+                attrs[k] = String(fieldMap[k]).trim();
+              }
+            });
+
+            parsedImportRows.push({
+              id: generateId(),
+              assetCode: String(row.AssetID || row['Asset ID'] || '').trim() || generateAssetCode(matchedKey, items.length + parsedImportRows.length + 1),
+              itemType: matchedKey,
+              attrs,
+              quantity: isNaN(qty) || qty < 0 ? 1 : qty,
+              zone: String(row.Zone || '').trim(),
+              location: String(row.Location || '').trim(),
+              subLocation: String(row.SubLocation || row['Sub-location'] || '').trim(),
+              lifecycleStatus: 'Active'
+            });
+          });
+
+          $('importPreviewBox').style.display = 'block';
+          $('importFileName').textContent = file.name;
+          $('importRowCount').textContent = `${parsedImportRows.length} valid row(s) parsed`;
+          $('importValidationSummary').innerHTML = warnings.length
+            ? warnings.map(w => `<div style="color:var(--amber);">• ${escapeHtml(w)}</div>`).join('')
+            : '<div style="color:var(--green);"><i class="fas fa-check-circle"></i> All rows validated cleanly. Ready to import!</div>';
+          $('confirmImportBtn').disabled = parsedImportRows.length === 0;
+        } catch (err) {
+          alert('Failed to parse file. Please ensure it is a valid .xlsx, .xls, or .csv file.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportInventoryToExcel() {
+      const filtered = getFilteredItems();
+      if (filtered.length === 0) { alert('No items to export.'); return; }
+      const exportRows = filtered.map(item => ({
+        AssetID: item.assetCode || '',
+        ItemType: item.itemType,
+        Label: getItemTypeInfo(item.itemType).label,
+        Quantity: item.quantity,
+        StockStatus: getStockStatus(item.quantity).toUpperCase(),
+        Zone: item.zone || '',
+        Location: item.location || '',
+        SubLocation: item.subLocation || '',
+        Make: item.attrs?.make || '',
+        Model: item.attrs?.model || '',
+        SerialNo: item.attrs?.srNo || '',
+        Category: item.attrs?.category || '',
+        Type: item.attrs?.type || '',
+        Capacity: item.attrs?.capacity || '',
+        Speed: item.attrs?.speed || '',
+        ProcessorType: item.attrs?.processorType || '',
+        RamCapacity: item.attrs?.ramCapacity || '',
+        StorageConfig: item.attrs?.storageConfig || '',
+        Condition: item.attrs?.condition || '',
+        WarrantyDate: item.attrs?.warrantyDate || ''
+      }));
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(exportRows);
+      XLSX.utils.book_append_sheet(wb, ws, 'IT_Inventory');
+      XLSX.writeFile(wb, `IT_Inventory_Export_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    function exportRequestsToExcel() {
+      if (requests.length === 0) { alert('No requests to export.'); return; }
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(requests);
+      XLSX.utils.book_append_sheet(wb, ws, 'Requirement_Requests');
+      XLSX.writeFile(wb, `IT_Requirement_Requests_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+
+    // ============================================================
+    // SITE-TO-SITE STOCK TRANSFER ENGINE
+    // ============================================================
+    function renderTransfers() {
+      if ($('navTransferCount')) $('navTransferCount').textContent = transfers.length;
+      const tbody = $('transfersTableBody');
+      if (!tbody) return;
+      if (transfers.length === 0) {
+        tbody.innerHTML = '';
+        $('emptyTransfersState').style.display = 'block';
+        return;
+      }
+      $('emptyTransfersState').style.display = 'none';
+      tbody.innerHTML = transfers.map(t => `
+        <tr>
+          <td><span class="asset-id-badge">${escapeHtml(t.id)}</span></td>
+          <td>${escapeHtml(t.date)}</td>
+          <td><strong>${escapeHtml(t.itemLabel)}</strong> <span class="item-type-tag">${escapeHtml(t.itemType)}</span></td>
+          <td><span class="stock-badge stock-ok">${t.quantity}</span></td>
+          <td>${escapeHtml(t.fromSite)}</td>
+          <td><strong>${escapeHtml(t.toSite)}</strong></td>
+          <td>${t.challanNo ? `<span class="asset-id-badge">#${escapeHtml(t.challanNo)}</span> ` : ''}<span class="attr-value">${escapeHtml(t.remarks)}</span></td>
+          <td>${escapeHtml(t.transferredBy)}</td>
+          <td><button class="icon-btn barcode-btn" data-challan-id="${escapeHtml(t.id)}" title="View / Print Challan"><i class="fas fa-file-invoice"></i></button></td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-challan-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tr = transfers.find(x => x.id === btn.dataset.challanId);
+          if (!tr) return;
+          $('chId').textContent = tr.id;
+          $('chDate').textContent = tr.date;
+          $('chItem').textContent = `${tr.itemLabel} (${tr.assetCode || ''})`;
+          $('chType').textContent = tr.itemType;
+          $('chQty').textContent = tr.quantity;
+          $('chFrom').textContent = tr.fromSite;
+          $('chTo').textContent = tr.toSite;
+          $('chDocket').textContent = tr.challanNo || '—';
+          $('chRemarks').textContent = tr.remarks || '—';
+          $('chBy').textContent = tr.transferredBy || '—';
+          $('challanModalOverlay').classList.add('active');
+        });
+      });
+    }
+
+    function openTransferModal() {
+      const availableItems = items.filter(i => (i.quantity || 0) > 0);
+      if (availableItems.length === 0) {
+        alert('No items with available stock (> 0) to transfer.');
+        return;
+      }
+      $('transferForm').reset();
+      const sel = $('transferItemSelect');
+      sel.innerHTML = '<option value="">-- Select Item from Source Site --</option>';
+      availableItems.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = `[${item.assetCode}] ${getItemLabel(item)} (${item.itemType}) — Qty: ${item.quantity} @ ${getLocationLabel(item)}`;
+        sel.appendChild(opt);
+      });
+      $('transferAvailQty').value = '—';
+      populateZoneDropdown($('transferDestZone'), '-- Select Destination Zone --', '');
+      $('transferDestLocation').innerHTML = '<option value="">-- Select Location --</option>';
+      $('transferDestLocation').disabled = true;
+      $('transferDestSubLocation').innerHTML = '<option value="">-- None --</option>';
+      $('transferDestSubLocation').disabled = true;
+      $('transferModalOverlay').classList.add('active');
+    }
+
+    // ============================================================
+    // REQUIREMENT REQUESTS & APPROVAL WORKFLOW
+    // ============================================================
+    function renderRequests() {
+      const pendingCount = requests.filter(r => {
+        if (r.status !== 'Pending') return false;
+        if (currentUser && currentUser.role === 'Viewer') {
+          return r.requestedByUsername === currentUser.username || (r.requestedBy && r.requestedBy.includes(`(${currentUser.username})`));
+        }
+        return true;
+      }).length;
+      $('navPendingReq').textContent = pendingCount;
+      $('statPendingReq').textContent = pendingCount;
+
+      const filteredReqs = requests.filter(r => {
+        if (currentReqFilter !== 'all' && r.status !== currentReqFilter) return false;
+        if (currentUser && currentUser.role === 'Viewer') {
+          return r.requestedByUsername === currentUser.username || (r.requestedBy && r.requestedBy.includes(`(${currentUser.username})`));
+        }
+        return true;
+      });
+      const tbody = $('requestsTableBody');
+      if (filteredReqs.length === 0) {
+        tbody.innerHTML = '';
+        $('emptyRequestsState').style.display = 'block';
+        return;
+      }
+      $('emptyRequestsState').style.display = 'none';
+
+      tbody.innerHTML = filteredReqs.map(req => {
+        const statusClass =
+          req.status === 'Approved' ? 'status-approved' :
+          req.status === 'Rejected' ? 'status-rejected' :
+          req.status === 'Fulfilled' ? 'status-fulfilled' : 'status-pending';
+
+        const locStr = [req.zone, req.location, req.subLocation].filter(Boolean).join(' › ');
+        let actionBtns = '';
+        if (isSuperAdmin()) {
+          if (req.status === 'Pending') {
+            actionBtns += `<button class="icon-btn approve-btn" data-req-action="Approved" data-id="${req.id}" title="Approve Request"><i class="fas fa-check"></i></button>`;
+            actionBtns += `<button class="icon-btn reject-btn" data-req-action="Rejected" data-id="${req.id}" title="Reject Request"><i class="fas fa-times"></i></button>`;
+          } else if (req.status === 'Approved') {
+            actionBtns += `<button class="icon-btn approve-btn" data-req-action="Fulfilled" data-id="${req.id}" title="Mark Fulfilled & Add Stock"><i class="fas fa-box-open"></i></button>`;
+          }
+          actionBtns += `<button class="icon-btn delete-btn" data-req-action="Delete" data-id="${req.id}" title="Delete Request"><i class="fas fa-trash-alt"></i></button>`;
+        } else {
+          const statusMsg = req.status === 'Pending' ? 'Awaiting Super Admin' : `${req.status} by Super Admin`;
+          actionBtns = `<span style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">${statusMsg}</span>`;
+        }
+
+        return `
+          <tr>
+            <td><span class="asset-id-badge">${escapeHtml(req.id)}</span></td>
+            <td>${escapeHtml(req.date)}</td>
+            <td><strong>${escapeHtml(req.requestedBy)}</strong></td>
+            <td><span class="item-type-tag">${escapeHtml(req.itemType)}</span></td>
+            <td><strong>${req.quantity}</strong></td>
+            <td>${escapeHtml(locStr)}</td>
+            <td style="max-width:260px;">
+              <span style="font-size:0.7rem;font-weight:700;color:${req.priority === 'Urgent' ? 'var(--red)' : req.priority === 'High' ? 'var(--amber)' : 'var(--accent)'};">[${escapeHtml(req.priority)}]</span>
+              <span class="attr-value">${escapeHtml(req.notes)}</span>
+            </td>
+            <td>
+              <span class="stock-badge ${statusClass}">${escapeHtml(req.status)}</span>
+              ${req.status === 'Rejected' && req.rejectReason ? `<div style="font-size:0.74rem;color:var(--red);margin-top:0.3rem;max-width:230px;line-height:1.35;"><strong>Reason:</strong> ${escapeHtml(req.rejectReason)}</div>` : ''}
+              ${(req.status === 'Approved' || req.status === 'Fulfilled') && (req.approvalRemarks || req.trackingNo || req.courierName) ? `
+                <div style="font-size:0.73rem;color:#065f46;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:7px;padding:0.35rem 0.5rem;margin-top:0.35rem;max-width:240px;line-height:1.4;">
+                  ${req.approvalRemarks ? `<div><strong>Remarks:</strong> ${escapeHtml(req.approvalRemarks)}</div>` : ''}
+                  ${req.courierName || req.trackingNo ? `<div><strong>Dispatch:</strong> ${escapeHtml(req.courierName || 'Courier')} ${req.trackingNo ? `(#${escapeHtml(req.trackingNo)})` : ''}</div>` : ''}
+                  ${req.dispatchDate ? `<div><strong>Date:</strong> ${escapeHtml(req.dispatchDate)}</div>` : ''}
+                </div>` : ''}
+            </td>
+            <td>${escapeHtml(req.reviewedBy || '—')}</td>
+            <td><div class="actions">${actionBtns}</div></td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-req-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const action = btn.dataset.reqAction;
+          const idx = requests.findIndex(r => r.id === id);
+          if (idx === -1) return;
+
+          if (action === 'Delete') {
+            if (confirm(`Delete request ${id}?`)) {
+              requests.splice(idx, 1);
+              saveRequests(); renderRequests();
+            }
+            return;
+          }
+
+          if (action === 'Approved') {
+            $('approveReqId').value = id;
+            $('approveCourierName').value = '';
+            $('approveTrackingNo').value = '';
+            $('approveDispatchDate').value = new Date().toISOString().slice(0, 10);
+            $('approveRemarksInput').value = '';
+            $('approveModalOverlay').classList.add('active');
+            return;
+          }
+
+          if (action === 'Rejected') {
+            $('rejectReqId').value = id;
+            $('rejectReasonInput').value = '';
+            $('rejectModalOverlay').classList.add('active');
+            return;
+          }
+
+          requests[idx].status = action;
+          requests[idx].reviewedBy = `${currentUser.name} (${currentUser.role})`;
+          logAudit('Request', `Request ${action}`, `${id} (${requests[idx].itemType} x${requests[idx].quantity}) marked ${action}`);
+
+          if (action === 'Fulfilled') {
+            const r = requests[idx];
+            items.push({
+              id: generateId(),
+              assetCode: generateAssetCode(r.itemType, items.length + 1),
+              itemType: r.itemType,
+              attrs: {},
+              quantity: r.quantity,
+              zone: r.zone,
+              location: r.location,
+              subLocation: r.subLocation || '',
+              lifecycleStatus: 'Active'
+            });
+            saveItems();
+            render();
+            alert(`Request ${id} marked Fulfilled and ${r.quantity} x ${r.itemType} added to ${r.location} inventory.`);
+          }
+
+          saveRequests();
+          renderRequests();
+        });
+      });
+    }
+
+    // ============================================================
+    // INVENTORY FILTERING, STATS, CHARTS & TABLE RENDER
+    // ============================================================
+    function getFilteredItems() {
+      const lock = getUserSiteLock();
+      return items.filter(item => {
+        if (lock) {
+          if (item.zone !== lock.zone) return false;
+          if (lock.location && item.location !== lock.location) return false;
+        }
+        if (currentStockFilter === 'low' && getStockStatus(item.quantity) !== 'low') return false;
+        if (currentStockFilter === 'out' && getStockStatus(item.quantity) !== 'out') return false;
+        if (currentStockFilter === 'warranty') {
+          const w = getWarrantyInfo(item);
+          if (w.status !== 'expired' && w.status !== 'expiring') return false;
+        }
+        if (zoneFilterVal && item.zone !== zoneFilterVal) return false;
+        if (locationFilterVal && item.location !== locationFilterVal) return false;
+        if (subLocationFilterVal && item.subLocation !== subLocationFilterVal) return false;
+        if (typeFilterVal && item.itemType !== typeFilterVal) return false;
+        if (searchQuery.trim() !== '') {
+          const q = searchQuery.toLowerCase();
+          const s = [item.assetCode || '', item.itemType, getItemTypeInfo(item.itemType).label, item.zone || '', item.location || '', item.subLocation || ''];
+          if (item.attrs) Object.values(item.attrs).forEach(v => s.push(String(v)));
+          if (!s.some(x => x.toLowerCase().includes(q))) return false;
+        }
+        return true;
+      });
+    }
+
+    function updateStats() {
+      const lock = getUserSiteLock();
+      const scopedItems = lock ? items.filter(i => i.zone === lock.zone && (!lock.location || i.location === lock.location)) : items;
+      const total = scopedItems.length;
+      const inStock = scopedItems.filter(i => getStockStatus(i.quantity) === 'ok').length;
+      const low = scopedItems.filter(i => getStockStatus(i.quantity) === 'low').length;
+      const out = scopedItems.filter(i => getStockStatus(i.quantity) === 'out').length;
+      const warrantyAlerts = scopedItems.filter(i => {
+        const w = getWarrantyInfo(i);
+        return w.status === 'expired' || w.status === 'expiring';
+      }).length;
+      const pendingReq = requests.filter(r => r.status === 'Pending').length;
+      $('statTotal').textContent = total;
+      $('statInStock').textContent = inStock;
+      $('statLow').textContent = low;
+      $('statOut').textContent = out;
+      $('statPendingReq').textContent = pendingReq;
+      if ($('statWarrantyAlert')) $('statWarrantyAlert').textContent = warrantyAlerts;
+      if ($('navTransferCount')) $('navTransferCount').textContent = transfers.length;
+      $('navTotal').textContent = total;
+      $('navLow').textContent = low;
+      $('navOut').textContent = out;
+      $('navPendingReq').textContent = pendingReq;
+    }
+
+    function renderCharts() {
+      const inStock = items.filter(i => getStockStatus(i.quantity) === 'ok').length;
+      const low = items.filter(i => getStockStatus(i.quantity) === 'low').length;
+      const out = items.filter(i => getStockStatus(i.quantity) === 'out').length;
+      if (stockChartInstance) stockChartInstance.destroy();
+      stockChartInstance = new Chart($('stockChart').getContext('2d'), {
+        type: 'doughnut',
+        data: { labels: ['In Stock', 'Low Stock', 'Out of Stock'], datasets: [{ data: [inStock, low, out], backgroundColor: ['#10b981', '#f59e0b', '#ef4444'], borderColor: 'rgba(13, 25, 38, 0.9)', borderWidth: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { padding: 12, font: { size: 11, weight: '600' }, usePointStyle: true } } } }
+      });
+
+      const typeCounts = {};
+      items.forEach(i => { typeCounts[i.itemType] = (typeCounts[i.itemType] || 0) + 1; });
+      const sorted = Object.keys(typeCounts).sort((a,b) => typeCounts[b] - typeCounts[a]).slice(0, 8);
+      const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#64748b'];
+      if (typeChartInstance) typeChartInstance.destroy();
+      typeChartInstance = new Chart($('typeChart').getContext('2d'), {
+        type: 'bar',
+        data: { labels: sorted.map(t => ITEM_TYPES[t]?.label || t), datasets: [{ label: 'Count', data: sorted.map(t => typeCounts[t]), backgroundColor: colors.slice(0, sorted.length), borderRadius: 7, barThickness: 22 }] },
+        options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } }, y: { grid: { display: false } } } }
+      });
+
+      const zoneCounts = {};
+      items.forEach(i => { const z = i.zone || 'Unassigned'; zoneCounts[z] = (zoneCounts[z] || 0) + (i.quantity || 1); });
+      const zSorted = Object.keys(zoneCounts).sort((a,b) => zoneCounts[b] - zoneCounts[a]).slice(0, 8);
+      if (zoneChartInstance) zoneChartInstance.destroy();
+      if ($('zoneChart')) {
+        zoneChartInstance = new Chart($('zoneChart').getContext('2d'), {
+          type: 'bar',
+          data: { labels: zSorted, datasets: [{ label: 'Qty', data: zSorted.map(z => zoneCounts[z]), backgroundColor: '#06b6d4', borderRadius: 7, barThickness: 22 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } }, x: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+        });
+      }
+    }
+
+    function render() {
+      updateStats();
+      renderCharts();
+      const filtered = getFilteredItems();
+      $('tableHead').innerHTML = `
+        <tr>
+          <th class="checkbox-cell"><input type="checkbox" id="headerCheckbox" title="Select all visible"></th>
+          <th>Asset ID</th><th>Item</th><th>Type</th><th>Details</th><th>Qty</th>
+          <th>Zone</th><th>Location</th><th>Sub-location</th><th>Actions</th>
+        </tr>`;
+
+      if (filtered.length === 0) {
+        $('tableBody').innerHTML = '';
+        $('emptyState').style.display = 'block';
+        updateBulkUI();
+        return;
+      }
+      $('emptyState').style.display = 'none';
+
+      if (viewMode === 'group') {
+        const grouped = {};
+        filtered.forEach(item => {
+          const key = `${item.zone || '—'}||${item.location || '—'}||${item.subLocation || '—'}`;
+          if (!grouped[key]) grouped[key] = [];
+          grouped[key].push(item);
+        });
+        let html = '';
+        Object.keys(grouped).sort().forEach(key => {
+          const gItems = grouped[key];
+          const [zone, location, sub] = key.split('||');
+          const label = `${zone} › ${location}${sub !== '—' ? ' › ' + sub : ''}`;
+          html += `<tr class="group-header"><td colspan="10"><i class="fas fa-map-marker-alt"></i> ${escapeHtml(label)} <span class="group-count">${gItems.length} item(s)</span></td></tr>`;
+          gItems.forEach(item => { html += renderItemRow(item, true); });
+        });
+        $('tableBody').innerHTML = html;
+      } else {
+        $('tableBody').innerHTML = filtered.map(item => renderItemRow(item)).join('');
+      }
+
+      bindTableEvents();
+      updateBulkUI();
+
+      const headerCb = $('headerCheckbox');
+      if (headerCb) {
+        const visibleIds = filtered.map(i => i.id);
+        const allSel = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
+        headerCb.checked = allSel;
+        headerCb.indeterminate = !allSel && visibleIds.some(id => selectedIds.has(id));
+        headerCb.addEventListener('change', () => {
+          if (headerCb.checked) visibleIds.forEach(id => selectedIds.add(id));
+          else visibleIds.forEach(id => selectedIds.delete(id));
+          render();
+        });
+      }
+    }
+
+    function renderItemRow(item, inGroup = false) {
+      const info = getItemTypeInfo(item.itemType);
+      const status = getStockStatus(item.quantity);
+      const stockClass = status === 'ok' ? 'stock-ok' : status === 'low' ? 'stock-low' : 'stock-out';
+      const stockLabel = status === 'ok' ? `${item.quantity} in stock` : status === 'low' ? `Low: ${item.quantity}` : 'Out of stock';
+      const lc = item.lifecycleStatus || 'Active';
+      const lcBadge = lc !== 'Active' ? `<div style="margin-top:0.25rem;"><span class="stock-badge ${lc === 'Scrapped' ? 'stock-out' : 'stock-low'}" style="font-size:0.65rem;padding:0.14rem 0.48rem;">${escapeHtml(lc)}</span></div>` : '';
+      const wInfo = getWarrantyInfo(item);
+      let warrantyBadge = '';
+      if (wInfo.status === 'expired') {
+        warrantyBadge = `<div style="margin-top:0.25rem;"><span class="stock-badge stock-out" style="font-size:0.66rem;padding:0.15rem 0.5rem;"><i class="fas fa-exclamation-circle"></i> ${wInfo.text}</span></div>`;
+      } else if (wInfo.status === 'expiring') {
+        warrantyBadge = `<div style="margin-top:0.25rem;"><span class="stock-badge stock-low" style="font-size:0.66rem;padding:0.15rem 0.5rem;"><i class="fas fa-clock"></i> ${wInfo.text}</span></div>`;
+      }
+
+      let detailsHtml = '';
+      if (info.isCountBased) {
+        detailsHtml = '<span class="attr-value empty">Count-based</span>';
+      } else {
+        const rows = info.fields.map(f => {
+          const val = item.attrs && item.attrs[f.key] !== undefined ? item.attrs[f.key] : '';
+          return val ? `<div class="attr-row"><span class="attr-label">${f.label}:</span> <span class="attr-value">${escapeHtml(val)}</span></div>` : '';
+        }).filter(Boolean).join('');
+        detailsHtml = rows ? `<div class="attr-grid">${rows}</div>` : '<span class="attr-value empty">No details</span>';
+      }
+
+      const locCells = inGroup
+        ? `<td style="color:#cbd5e1;">↳</td><td style="color:#cbd5e1;">↳</td><td style="color:#cbd5e1;">↳</td>`
+        : `<td>${escapeHtml(item.zone || '—')}</td><td>${escapeHtml(item.location || '—')}</td><td>${escapeHtml(item.subLocation || '—')}</td>`;
+
+      const adminActions = isAdminOrAbove() ? `
+        <button class="icon-btn edit-btn" data-id="${item.id}" title="Edit"><i class="fas fa-edit"></i></button>
+        <button class="icon-btn delete-btn" data-id="${item.id}" title="Delete"><i class="fas fa-trash-alt"></i></button>
+      ` : '';
+
+      const checked = selectedIds.has(item.id);
+      return `
+        <tr data-id="${item.id}" class="${checked ? 'selected' : ''}">
+          <td class="checkbox-cell"><input type="checkbox" class="row-checkbox" data-id="${item.id}" ${checked ? 'checked' : ''}></td>
+          <td><span class="asset-id-badge">${escapeHtml(item.assetCode || '—')}</span></td>
+          <td><strong>${escapeHtml(info.label)}</strong></td>
+          <td><span class="item-type-tag">${escapeHtml(item.itemType)}</span></td>
+          <td style="max-width:270px;">${detailsHtml}</td>
+          <td><span class="stock-badge ${stockClass}">${stockLabel}</span>${lcBadge}${warrantyBadge}</td>
+          ${locCells}
+          <td><div class="actions">
+            <button class="icon-btn barcode-btn" data-id="${item.id}" title="Barcode"><i class="fas fa-barcode"></i></button>
+            ${adminActions}
+          </div></td>
+        </tr>`;
+    }
+
+    function bindTableEvents() {
+      document.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => openEditModal(b.dataset.id)));
+      document.querySelectorAll('.delete-btn').forEach(b => b.addEventListener('click', () => {
+        if (confirm('Delete this item?')) {
+          items = items.filter(i => i.id !== b.dataset.id);
+          selectedIds.delete(b.dataset.id);
+          saveItems(); render();
+        }
+      }));
+      document.querySelectorAll('.barcode-btn').forEach(b => b.addEventListener('click', () => openBarcodeModal(b.dataset.id)));
+      document.querySelectorAll('.row-checkbox').forEach(cb => cb.addEventListener('change', () => {
+        if (cb.checked) selectedIds.add(cb.dataset.id); else selectedIds.delete(cb.dataset.id);
+        render();
+      }));
+    }
+
+    function updateBulkUI() {
+      const count = selectedIds.size;
+      $('selectedCount').textContent = count;
+      $('bulkSelectedCount').textContent = count;
+      $('printBulkBtn').disabled = count === 0;
+      $('bulkBar').classList.toggle('active', count > 0);
+    }
+
+    // ============================================================
+    // ADD / EDIT MODAL
+    // ============================================================
+    function buildDynamicFields(itemType, existingAttrs = {}) {
+      const container = $('dynamicFields');
+      container.innerHTML = '';
+      if (!itemType || !ITEM_TYPES[itemType]) { $('quantityGroup').style.display = 'none'; return; }
+      const info = ITEM_TYPES[itemType];
+      if (info.isCountBased) {
+        $('quantityGroup').style.display = 'block';
+        $('partQuantity').required = true;
+        return;
+      }
+      $('quantityGroup').style.display = 'none';
+      $('partQuantity').required = false;
+      if (info.fields.length === 0) return;
+
+      const title = document.createElement('div');
+      title.className = 'dynamic-section-title';
+      title.innerHTML = `<i class="fas fa-info-circle"></i> ${info.label} Details`;
+      container.appendChild(title);
+
+      let rowDiv = null;
+      info.fields.forEach((f, idx) => {
+        if (idx % 2 === 0) { rowDiv = document.createElement('div'); rowDiv.className = 'form-row'; container.appendChild(rowDiv); }
+        const g = document.createElement('div'); g.className = 'form-group';
+        const l = document.createElement('label');
+        l.innerHTML = `${f.label} ${f.required ? '<span class="required-star">*</span>' : ''}`;
+        g.appendChild(l);
+
+        let input;
+        if (f.type === 'select') {
+          input = document.createElement('select');
+          (f.options || []).forEach(o => { const opt = document.createElement('option'); opt.value = o; opt.textContent = o || '-- Select --'; input.appendChild(opt); });
+        } else {
+          input = document.createElement('input');
+          input.type = f.type;
+          if (f.placeholder) input.placeholder = f.placeholder;
+        }
+        input.dataset.attrKey = f.key;
+        if (f.required) input.required = true;
+        if (existingAttrs && existingAttrs[f.key] !== undefined) input.value = existingAttrs[f.key];
+        g.appendChild(input); rowDiv.appendChild(g);
+      });
+    }
+
+    function openAddModal() {
+      $('modalTitle').innerHTML = '<i class="fas fa-plus"></i> Add New Item';
+      $('partId').value = '';
+      $('partForm').reset();
+      $('itemTypeSelect').disabled = false;
+      if ($('partLifecycleStatus')) $('partLifecycleStatus').value = 'Active';
+      populateTypeDropdown($('itemTypeSelect'), '-- Select item type --', '');
+      populateZoneDropdown($('partZone'), '-- Select Zone --', '');
+      $('partLocation').innerHTML = '<option value="">-- Select Location --</option>'; $('partLocation').disabled = true;
+      $('partSubLocation').innerHTML = '<option value="">-- None --</option>'; $('partSubLocation').disabled = true;
+      buildDynamicFields(null);
+      $('modalOverlay').classList.add('active');
+    }
+
+    function openEditModal(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      $('modalTitle').innerHTML = '<i class="fas fa-edit"></i> Edit Item';
+      $('partId').value = item.id;
+      $('partAssetCode').value = item.assetCode || '';
+      populateTypeDropdown($('itemTypeSelect'), '-- Select item type --', item.itemType);
+      $('itemTypeSelect').disabled = true;
+      buildDynamicFields(item.itemType, item.attrs || {});
+      $('partQuantity').value = item.quantity || 1;
+      if ($('partLifecycleStatus')) $('partLifecycleStatus').value = item.lifecycleStatus || 'Active';
+      populateZoneDropdown($('partZone'), '-- Select Zone --', item.zone || '');
+      populateLocationDropdown($('partLocation'), item.zone || '', '-- Select Location --', item.location || '');
+      populateSubLocationDropdown($('partSubLocation'), item.zone || '', item.location || '', '-- None --', item.subLocation || '');
+      $('modalOverlay').classList.add('active');
+    }
+
+    // ============================================================
+    // MANAGE MASTER DATA & USERS (SUPER ADMIN)
+    // ============================================================
+    function refreshManageUI() {
+      // Types
+      const tList = $('typesList');
+      tList.innerHTML = Object.keys(ITEM_TYPES).sort().map(type => {
+        const info = ITEM_TYPES[type];
+        return `<div class="manage-item">
+          <div class="manage-item-info"><i class="fas fa-tag"></i><span>${escapeHtml(info.label)} <span class="manage-item-meta">(${type} · ${info.isCountBased ? 'count only' : info.fields.length + ' fields'})</span></span></div>
+          <button class="manage-item-del" data-del-type="${escapeHtml(type)}"><i class="fas fa-trash-alt"></i></button>
+        </div>`;
+      }).join('');
+      tList.querySelectorAll('[data-del-type]').forEach(btn => btn.addEventListener('click', () => {
+        const t = btn.dataset.delType;
+        if (items.some(i => i.itemType === t)) { alert('Cannot delete: item type is in use.'); return; }
+        delete ITEM_TYPES[t]; saveTypes(); refreshManageUI(); populateAllDropdowns(); render();
+      }));
+
+      // Zones
+      const zList = $('zonesList');
+      zList.innerHTML = Object.keys(LOCATION_DATA).sort().map(z => `
+        <div class="manage-item">
+          <div class="manage-item-info"><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(z)} <span class="manage-item-meta">(${Object.keys(LOCATION_DATA[z]).length} sites)</span></span></div>
+          <button class="manage-item-del" data-del-zone="${escapeHtml(z)}"><i class="fas fa-trash-alt"></i></button>
+        </div>`).join('');
+      zList.querySelectorAll('[data-del-zone]').forEach(btn => btn.addEventListener('click', () => {
+        const z = btn.dataset.delZone;
+        if (items.some(i => i.zone === z)) { alert('Cannot delete: zone has active items.'); return; }
+        delete LOCATION_DATA[z]; saveLocations(); refreshManageUI(); populateAllDropdowns(); render();
+      }));
+
+      populateZoneDropdown($('locZoneSelect'), '-- Select Zone --', $('locZoneSelect').value);
+      populateZoneDropdown($('subZoneSelect'), '-- Select Zone --', $('subZoneSelect').value);
+      renderLocationsList();
+      renderSublocationsList();
+
+      // Users
+      populateZoneDropdown($('newUserZone'), '-- All Zones (Unlocked) --', '');
+      $('newUserLocation').innerHTML = '<option value="">-- All Locations in Zone --</option>';
+      $('newUserLocation').disabled = true;
+      const uList = $('usersList');
+      uList.innerHTML = USERS.map((u, idx) => {
+        const siteTag = u.assignedZone ? ` · <span style="color:var(--accent);font-weight:700;"><i class="fas fa-lock"></i> ${escapeHtml(u.assignedZone)}${u.assignedLocation ? ' › ' + escapeHtml(u.assignedLocation) : ''}</span>` : ' · All Sites';
+        return `
+        <div class="manage-item">
+          <div class="manage-item-info">
+            <i class="fas fa-user-circle"></i>
+            <span>${escapeHtml(u.name)} <span class="manage-item-meta">(@${escapeHtml(u.username)} · <i class="fas fa-key" style="color:var(--green);"></i> SHA-256 Protected · <b>${escapeHtml(u.role)}</b>${siteTag})</span></span>
+          </div>
+          <div style="display:flex;gap:0.35rem;flex-shrink:0;">
+            <button class="manage-item-del" data-reset-user="${idx}" title="Reset Password" style="border-color:#c7d2fe;color:var(--accent);"><i class="fas fa-key"></i></button>
+            ${u.username !== 'superadmin' ? `<button class="manage-item-del" data-del-user="${idx}" title="Delete User"><i class="fas fa-trash-alt"></i></button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      uList.querySelectorAll('[data-reset-user]').forEach(btn => btn.addEventListener('click', async () => {
+        const idx = parseInt(btn.dataset.resetUser, 10);
+        const target = USERS[idx];
+        if (!target) return;
+        const newPass = prompt(`Enter new password for "${target.name}" (@${target.username}) (min 6 chars):`);
+        if (!newPass) return;
+        if (newPass.trim().length < 6) { alert('Password must be at least 6 characters.'); return; }
+        USERS[idx].passwordHash = await sha256(newPass.trim());
+        delete USERS[idx].password;
+        logAudit('Master', 'Password Reset', `Super Admin reset password for @${target.username}`);
+        saveUsers();
+        refreshManageUI();
+        alert(`Password updated for @${target.username}.`);
+      }));
+      uList.querySelectorAll('[data-del-user]').forEach(btn => btn.addEventListener('click', () => {
+        USERS.splice(parseInt(btn.dataset.delUser, 10), 1);
+        saveUsers(); refreshManageUI();
+      }));
+    }
+
+    function renderLocationsList() {
+      const z = $('locZoneSelect').value;
+      const list = $('locationsList');
+      if (!z || !LOCATION_DATA[z]) { list.innerHTML = '<div style="padding:0.8rem;text-align:center;color:var(--text-muted);font-size:0.8rem;">Select a zone above.</div>'; return; }
+      list.innerHTML = Object.keys(LOCATION_DATA[z]).sort().map(l => `
+        <div class="manage-item">
+          <div class="manage-item-info"><i class="fas fa-location-dot"></i><span>${escapeHtml(l)}</span></div>
+          <button class="manage-item-del" data-del-loc="${escapeHtml(l)}"><i class="fas fa-trash-alt"></i></button>
+        </div>`).join('');
+      list.querySelectorAll('[data-del-loc]').forEach(btn => btn.addEventListener('click', () => {
+        delete LOCATION_DATA[z][btn.dataset.delLoc]; saveLocations(); refreshManageUI(); populateAllDropdowns();
+      }));
+    }
+
+    function renderSublocationsList() {
+      const z = $('subZoneSelect').value, l = $('subLocationSelect').value;
+      const list = $('sublocationsList');
+      if (!z || !l || !LOCATION_DATA[z] || !LOCATION_DATA[z][l]) { list.innerHTML = '<div style="padding:0.8rem;text-align:center;color:var(--text-muted);font-size:0.8rem;">Select zone and location above.</div>'; return; }
+      list.innerHTML = LOCATION_DATA[z][l].slice().sort().map(s => `
+        <div class="manage-item">
+          <div class="manage-item-info"><i class="fas fa-map-pin"></i><span>${escapeHtml(s)}</span></div>
+          <button class="manage-item-del" data-del-sub="${escapeHtml(s)}"><i class="fas fa-trash-alt"></i></button>
+        </div>`).join('');
+      list.querySelectorAll('[data-del-sub]').forEach(btn => btn.addEventListener('click', () => {
+        LOCATION_DATA[z][l] = LOCATION_DATA[z][l].filter(x => x !== btn.dataset.delSub); saveLocations(); refreshManageUI();
+      }));
+    }
+
+    function populateAllDropdowns() {
+      populateZoneDropdown($('zoneFilter'), 'All Zones', zoneFilterVal);
+      populateTypeDropdown($('typeFilter'), 'All Types', typeFilterVal);
+      populateTypeDropdown($('reqItemType'), '-- Select Item Type --', '');
+      populateZoneDropdown($('reqZone'), '-- Select Zone --', '');
+    }
+
+    // ============================================================
+    // BARCODE & PRINT PREVIEW
+    // ============================================================
+    function openBarcodeModal(id) {
+      const item = items.find(i => i.id === id);
+      if (!item) return;
+      currentBarcodeItem = item; currentBarcodeFormat = 'CODE128';
+      $('barcodeFormatSelect').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.format === 'CODE128'));
+      const val = getBarcodeValue(item);
+      $('barcodeValueInput').value = val;
+      $('barcodeItemName').textContent = getItemLabel(item);
+      $('barcodeItemMeta').textContent = getItemSubtitle(item);
+      $('barcodeItemLocation').textContent = getLocationLabel(item);
+      generateBarcodeInSvg($('barcodeSvg'), val, currentBarcodeFormat);
+      $('barcodeModalOverlay').classList.add('active');
+    }
+
+    function generateBarcodeInSvg(svgEl, value, format) {
+      svgEl.innerHTML = '';
+      try {
+        JsBarcode(svgEl, value, { format, lineColor: '#0f172a', width: 1.8, height: 60, displayValue: true, fontSize: 12, margin: 8, background: 'transparent' });
+      } catch (err) {
+        svgEl.innerHTML = `<text x="10" y="40" fill="#ef4444" font-size="12">Cannot encode as ${format}</text>`;
+      }
+    }
+
+    function openPrintPreview(list) {
+      $('printGrid').innerHTML = '';
+      $('printCount').textContent = list.length;
+      list.forEach(item => {
+        const label = document.createElement('div');
+        label.className = 'print-label';
+        label.innerHTML = `<div class="print-label-title">${escapeHtml(getItemLabel(item))}</div><div class="print-label-type">${escapeHtml(item.itemType)} · ${escapeHtml(item.assetCode || '')}</div>`;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        try { JsBarcode(svg, getBarcodeValue(item), { format: 'CODE128', lineColor: '#000', width: 1.5, height: 38, displayValue: true, fontSize: 10, margin: 4, background: 'transparent' }); }
+        catch (err) { svg.innerHTML = '<text x="5" y="20" font-size="8" fill="#ef4444">Error</text>'; }
+        label.appendChild(svg);
+        const loc = document.createElement('div');
+        loc.className = 'print-label-loc';
+        loc.textContent = getLocationLabel(item);
+        label.appendChild(loc);
+        $('printGrid').appendChild(label);
+      });
+      $('printPreviewOverlay').classList.add('active');
+    }
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    function setupEvents() {
+      // Quick role selector pills on login screen
+      document.querySelectorAll('.role-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          document.querySelectorAll('.role-pill').forEach(p => p.classList.remove('active'));
+          pill.classList.add('active');
+          $('loginUsername').value = pill.dataset.user;
+          $('loginPassword').value = '';
+          $('loginPassword').focus();
+        });
+      });
+
+      $('loginForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        if (Date.now() < loginLockUntil) {
+          const secs = Math.ceil((loginLockUntil - Date.now()) / 1000);
+          alert(`Too many failed attempts. Try again in ${secs} seconds.`);
+          return;
+        }
+        const uname = $('loginUsername').value.trim();
+        const pwd = $('loginPassword').value.trim();
+        const pwdHash = await sha256(pwd);
+
+        let found = USERS.find(u => u.username === uname && (u.passwordHash === pwdHash || u.password === pwd));
+        if (!found) {
+          failedLoginAttempts++;
+          if (failedLoginAttempts >= 5) {
+            loginLockUntil = Date.now() + 60000;
+            failedLoginAttempts = 0;
+            alert('Account temporarily locked for 60 seconds due to 5 failed login attempts.');
+          } else {
+            alert(`Invalid username or password (${5 - failedLoginAttempts} attempts left).`);
+          }
+          return;
+        }
+        failedLoginAttempts = 0;
+        const safeSessionUser = {
+          username: found.username,
+          name: found.name,
+          role: found.role,
+          assignedZone: found.assignedZone || '',
+          assignedLocation: found.assignedLocation || ''
+        };
+        safeSessionUser.sig = await computeSessionSignature(safeSessionUser);
+        currentUser = safeSessionUser;
+        sessionStorage.setItem('it_tracker_session', JSON.stringify(safeSessionUser));
+        $('loginPassword').value = '';
+        logAudit('Master', 'User Login', `${found.name} signed in as ${found.role}`);
+        applyRolePermissions();
+        if (CLOUD_API_URL) {
+          pullFromCloud(true);
+        }
+      });
+
+      const openChangePwd = () => {
+        if (!isSuperAdmin()) {
+          alert('Only Super Admin can change passwords.');
+          return;
+        }
+        $('changePwdForm').reset();
+        $('changePwdModalOverlay').classList.add('active');
+      };
+      $('openChangePwdBtn').addEventListener('click', openChangePwd);
+      $('manageChangePwdBtn').addEventListener('click', () => {
+        $('manageModalOverlay').classList.remove('active');
+        openChangePwd();
+      });
+      $('closeChangePwdBtn').addEventListener('click', () => $('changePwdModalOverlay').classList.remove('active'));
+      $('changePwdForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!currentUser || !isSuperAdmin()) {
+          alert('Only Super Admin can change passwords.');
+          return;
+        }
+        const curr = $('currentPwdInput').value;
+        const next = $('newPwdInput').value.trim();
+        const conf = $('confirmPwdInput').value.trim();
+        if (next.length < 6) { alert('New password must be at least 6 characters.'); return; }
+        if (next !== conf) { alert('New password and confirm password do not match.'); return; }
+
+        const currHash = await sha256(curr);
+        const userIdx = USERS.findIndex(u => u.username === currentUser.username);
+        if (userIdx === -1) return;
+        const storedHash = USERS[userIdx].passwordHash || (USERS[userIdx].password ? await sha256(USERS[userIdx].password) : '');
+        if (currHash !== storedHash) {
+          alert('Current password is incorrect.');
+          return;
+        }
+        USERS[userIdx].passwordHash = await sha256(next);
+        delete USERS[userIdx].password;
+        logAudit('Master', 'Password Changed', `${currentUser.name} (@${currentUser.username}) updated their password`);
+        saveUsers();
+        $('changePwdForm').reset();
+        $('changePwdModalOverlay').classList.remove('active');
+        alert('Password changed successfully! Use your new password on next login.');
+      });
+      $('logoutBtn').addEventListener('click', () => {
+        currentUser = null;
+        sessionStorage.removeItem('it_tracker_session');
+        $('loginOverlay').classList.remove('hidden');
+      });
+
+      // Sidebar Navigation
+      document.querySelectorAll('.nav-item[data-section]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const sec = btn.dataset.section;
+          document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+          $('section-' + sec).classList.add('active');
+
+          if (sec === 'inventory' && btn.dataset.view) {
+            currentStockFilter = btn.dataset.view;
+            document.querySelectorAll('.stock-btn[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === currentStockFilter));
+            render();
+          }
+          if (sec === 'requests') renderRequests();
+          if (sec === 'transfers') renderTransfers();
+          if (sec === 'audit') renderAuditLogs();
+          if (CLOUD_API_URL) pullFromCloud(true);
+        });
+      });
+
+      $('statRequestsCard').addEventListener('click', () => $('navRequestsBtn').click());
+      $('statWarrantyCard').addEventListener('click', () => {
+        currentStockFilter = 'warranty';
+        document.querySelectorAll('.stock-btn[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === 'warranty'));
+        render();
+      });
+
+      $('openTransferModalBtn').addEventListener('click', openTransferModal);
+      $('closeTransferModalBtn').addEventListener('click', () => $('transferModalOverlay').classList.remove('active'));
+      $('closeChallanModalBtn').addEventListener('click', () => $('challanModalOverlay').classList.remove('active'));
+      $('printChallanBtn').addEventListener('click', () => { const area = $('challanPrintableArea').outerHTML; const w = window.open('', '_blank'); w.document.write(`<html><head><title>Transfer Challan</title><style>body{font-family:Segoe UI,sans-serif;padding:24px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;}</style></head><body>${area}</body></html>`); w.document.close(); w.print(); });
+      $('transferItemSelect').addEventListener('change', () => {
+        const it = items.find(i => i.id === $('transferItemSelect').value);
+        if (it) {
+          $('transferAvailQty').value = it.quantity;
+          $('transferQtyInput').max = it.quantity;
+          $('transferQtyInput').value = 1;
+        } else {
+          $('transferAvailQty').value = '—';
+        }
+      });
+      $('transferDestZone').addEventListener('change', () => {
+        populateLocationDropdown($('transferDestLocation'), $('transferDestZone').value, '-- Select Location --', '');
+        $('transferDestSubLocation').innerHTML = '<option value="">-- None --</option>';
+        $('transferDestSubLocation').disabled = true;
+      });
+      $('transferDestLocation').addEventListener('change', () => {
+        populateSubLocationDropdown($('transferDestSubLocation'), $('transferDestZone').value, $('transferDestLocation').value, '-- None --', '');
+      });
+      $('exportTransfersBtn').addEventListener('click', () => {
+        if (!transfers.length) { alert('No transfer logs to export.'); return; }
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(transfers);
+        XLSX.utils.book_append_sheet(wb, ws, 'Stock_Transfers');
+        XLSX.writeFile(wb, `IT_Stock_Transfers_${new Date().toISOString().slice(0,10)}.xlsx`);
+      });
+      $('transferForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const srcId = $('transferItemSelect').value;
+        const srcIdx = items.findIndex(i => i.id === srcId);
+        if (srcIdx === -1) return;
+        const srcItem = items[srcIdx];
+        const moveQty = parseInt($('transferQtyInput').value, 10);
+        if (isNaN(moveQty) || moveQty < 1 || moveQty > srcItem.quantity) {
+          alert(`Transfer quantity must be between 1 and ${srcItem.quantity}.`);
+          return;
+        }
+        const dZone = $('transferDestZone').value;
+        const dLoc = $('transferDestLocation').value;
+        const dSub = $('transferDestSubLocation').value;
+        const challan = $('transferChallanNo').value.trim();
+        const remarks = $('transferRemarks').value.trim();
+
+        const fromSite = getLocationLabel(srcItem);
+        const toSite = [dZone, dLoc, dSub].filter(Boolean).join(' › ');
+        if (fromSite === toSite) {
+          alert('Source and Destination site cannot be the exact same location.');
+          return;
+        }
+
+        const info = getItemTypeInfo(srcItem.itemType);
+        if (!info.isCountBased && moveQty === srcItem.quantity) {
+          items[srcIdx].zone = dZone;
+          items[srcIdx].location = dLoc;
+          items[srcIdx].subLocation = dSub;
+        } else {
+          items[srcIdx].quantity -= moveQty;
+          const existingDestIdx = info.isCountBased
+            ? items.findIndex(i => i.itemType === srcItem.itemType && i.zone === dZone && i.location === dLoc && (i.subLocation || '') === dSub)
+            : -1;
+          if (existingDestIdx !== -1) {
+            items[existingDestIdx].quantity += moveQty;
+          } else {
+            items.push({
+              id: generateId(),
+              assetCode: generateAssetCode(srcItem.itemType, items.length + 1),
+              itemType: srcItem.itemType,
+              attrs: JSON.parse(JSON.stringify(srcItem.attrs || {})),
+              quantity: moveQty,
+              zone: dZone,
+              location: dLoc,
+              subLocation: dSub,
+              lifecycleStatus: srcItem.lifecycleStatus || 'Active'
+            });
+          }
+        }
+
+        const trRecord = {
+          id: 'TRF-' + (1001 + transfers.length),
+          date: new Date().toISOString().slice(0, 10),
+          assetCode: srcItem.assetCode,
+          itemLabel: getItemLabel(srcItem),
+          itemType: srcItem.itemType,
+          quantity: moveQty,
+          fromSite,
+          toSite,
+          challanNo: challan,
+          remarks,
+          transferredBy: `${currentUser.name} (${currentUser.role})`
+        };
+        transfers.unshift(trRecord);
+        logAudit('Inventory', 'Stock Transferred', `${trRecord.id}: Moved ${moveQty} x ${srcItem.itemType} (${srcItem.assetCode}) from ${fromSite} to ${toSite}`);
+        saveItems();
+        saveTransfers();
+        render();
+        renderTransfers();
+        $('transferModalOverlay').classList.remove('active');
+        alert(`Transferred ${moveQty} x ${getItemLabel(srcItem)} to ${toSite} (${trRecord.id}).`);
+      });
+
+      // Filters & Search
+      $('searchInput').addEventListener('input', e => { searchQuery = e.target.value; render(); });
+      document.querySelectorAll('.stock-btn[data-filter]').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('.stock-btn[data-filter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentStockFilter = btn.dataset.filter;
+        render();
+      }));
+
+      $('zoneFilter').addEventListener('change', () => {
+        zoneFilterVal = $('zoneFilter').value; locationFilterVal = ''; subLocationFilterVal = '';
+        populateLocationDropdown($('locationFilter'), zoneFilterVal, 'All Locations', '');
+        $('subLocationFilter').innerHTML = '<option value="">All Sub-locations</option>'; $('subLocationFilter').disabled = true;
+        render();
+      });
+      $('locationFilter').addEventListener('change', () => {
+        locationFilterVal = $('locationFilter').value; subLocationFilterVal = '';
+        populateSubLocationDropdown($('subLocationFilter'), zoneFilterVal, locationFilterVal, 'All Sub-locations', '');
+        render();
+      });
+      $('subLocationFilter').addEventListener('change', () => { subLocationFilterVal = $('subLocationFilter').value; render(); });
+      $('typeFilter').addEventListener('change', () => { typeFilterVal = $('typeFilter').value; render(); });
+
+      $('clearFiltersBtn').addEventListener('click', () => {
+        zoneFilterVal = ''; locationFilterVal = ''; subLocationFilterVal = ''; typeFilterVal = '';
+        $('zoneFilter').value = '';
+        $('locationFilter').innerHTML = '<option value="">All Locations</option>'; $('locationFilter').disabled = true;
+        $('subLocationFilter').innerHTML = '<option value="">All Sub-locations</option>'; $('subLocationFilter').disabled = true;
+        $('typeFilter').value = ''; $('searchInput').value = ''; searchQuery = ''; currentStockFilter = 'all';
+        document.querySelectorAll('.stock-btn[data-filter]').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+        render();
+      });
+
+      $('flatViewBtn').addEventListener('click', () => { viewMode = 'flat'; $('flatViewBtn').classList.add('active'); $('groupViewBtn').classList.remove('active'); render(); });
+      $('groupViewBtn').addEventListener('click', () => { viewMode = 'group'; $('groupViewBtn').classList.add('active'); $('flatViewBtn').classList.remove('active'); render(); });
+
+      // Bulk actions
+      $('selectAllBtn').addEventListener('click', () => { getFilteredItems().forEach(i => selectedIds.add(i.id)); render(); });
+      $('clearSelectionBtn').addEventListener('click', () => { selectedIds.clear(); render(); });
+      $('bulkDeleteBtn').addEventListener('click', () => {
+        if (selectedIds.size && confirm(`Delete ${selectedIds.size} item(s)?`)) {
+          items = items.filter(i => !selectedIds.has(i.id)); selectedIds.clear(); saveItems(); render();
+        }
+      });
+      const triggerBulkPrint = () => {
+        const sel = items.filter(i => selectedIds.has(i.id));
+        if (sel.length) openPrintPreview(sel); else alert('Select items first using the checkboxes.');
+      };
+      $('bulkPrintBtn').addEventListener('click', triggerBulkPrint);
+      $('printBulkBtn').addEventListener('click', triggerBulkPrint);
+      $('navBulkPrintBtn').addEventListener('click', triggerBulkPrint);
+
+      // Add/Edit Item Form
+      $('addPartBtn').addEventListener('click', openAddModal);
+      $('cancelModalBtn').addEventListener('click', () => $('modalOverlay').classList.remove('active'));
+      $('itemTypeSelect').addEventListener('change', () => { buildDynamicFields($('itemTypeSelect').value); $('partQuantity').value = 1; });
+      $('partZone').addEventListener('change', () => {
+        populateLocationDropdown($('partLocation'), $('partZone').value, '-- Select Location --', '');
+        $('partSubLocation').innerHTML = '<option value="">-- None --</option>'; $('partSubLocation').disabled = true;
+      });
+      $('partLocation').addEventListener('change', () => {
+        populateSubLocationDropdown($('partSubLocation'), $('partZone').value, $('partLocation').value, '-- None --', '');
+      });
+
+      $('partForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = $('partId').value;
+        const itemType = $('itemTypeSelect').value;
+        const info = getItemTypeInfo(itemType);
+        const attrs = {};
+        if (!info.isCountBased) {
+          $('dynamicFields').querySelectorAll('[data-attr-key]').forEach(inp => { attrs[inp.dataset.attrKey] = inp.value.trim(); });
+        }
+        const quantity = info.isCountBased ? parseInt($('partQuantity').value, 10) : 1;
+        const assetCode = $('partAssetCode').value.trim() || generateAssetCode(itemType, items.length + 1);
+        const zone = $('partZone').value, location = $('partLocation').value, subLocation = $('partSubLocation').value;
+        const lifecycleStatus = ($('partLifecycleStatus') && $('partLifecycleStatus').value) || 'Active';
+
+        if (id) {
+          const idx = items.findIndex(i => i.id === id);
+          if (idx !== -1) items[idx] = { ...items[idx], assetCode, attrs, quantity, zone, location, subLocation, lifecycleStatus };
+          logAudit('Inventory', 'Item Updated', `${assetCode} (${itemType}) updated at ${zone || 'N/A'} › ${location || 'N/A'}`);
+        } else {
+          items.push({ id: generateId(), assetCode, itemType, attrs, quantity, zone, location, subLocation, lifecycleStatus });
+          logAudit('Inventory', 'Item Added', `${assetCode} (${itemType} x${quantity}) added at ${zone || 'N/A'} › ${location || 'N/A'}`);
+        }
+        saveItems(); render(); $('modalOverlay').classList.remove('active');
+      });
+
+      // Bulk Excel/CSV Import & Export
+      const openImport = () => {
+        parsedImportRows = [];
+        $('importPreviewBox').style.display = 'none';
+        $('confirmImportBtn').disabled = true;
+        $('importFileInput').value = '';
+        $('importModalOverlay').classList.add('active');
+      };
+      $('openImportModalBtn').addEventListener('click', openImport);
+      $('navBulkImportBtn').addEventListener('click', openImport);
+      $('closeImportModalBtn').addEventListener('click', () => $('importModalOverlay').classList.remove('active'));
+      $('downloadXlsxTemplateBtn').addEventListener('click', downloadExcelTemplate);
+      $('downloadCsvTemplateBtn').addEventListener('click', downloadCsvTemplate);
+      $('exportExcelBtn').addEventListener('click', exportInventoryToExcel);
+      $('exportRequestsBtn').addEventListener('click', exportRequestsToExcel);
+
+      const dropzone = $('importDropzone');
+      dropzone.addEventListener('click', () => $('importFileInput').click());
+      dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+      dropzone.addEventListener('drop', e => {
+        e.preventDefault(); dropzone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) handleImportFile(e.dataTransfer.files[0]);
+      });
+      $('importFileInput').addEventListener('change', e => {
+        if (e.target.files.length) handleImportFile(e.target.files[0]);
+      });
+      $('confirmImportBtn').addEventListener('click', () => {
+        if (!parsedImportRows.length) return;
+        items.push(...parsedImportRows);
+        logAudit('Inventory', 'Bulk Excel/CSV Import', `Imported ${parsedImportRows.length} item(s) via spreadsheet`);
+        saveItems(); render();
+        $('importModalOverlay').classList.remove('active');
+        alert(`Successfully imported ${parsedImportRows.length} item(s)!`);
+      });
+
+      // Requirement Requests Modal & Filters
+      const openReqModal = () => {
+        $('requestForm').reset();
+        populateTypeDropdown($('reqItemType'), '-- Select Item Type --', '');
+        const lock = getUserSiteLock();
+        if (lock) {
+          populateZoneDropdown($('reqZone'), '-- Select Zone --', lock.zone);
+          $('reqZone').value = lock.zone;
+          $('reqZone').disabled = true;
+          populateLocationDropdown($('reqLocation'), lock.zone, '-- Select Location --', lock.location);
+          if (lock.location) {
+            $('reqLocation').value = lock.location;
+            $('reqLocation').disabled = true;
+            populateSubLocationDropdown($('reqSubLocation'), lock.zone, lock.location, '-- None --', '');
+          } else {
+            $('reqLocation').disabled = false;
+            $('reqSubLocation').innerHTML = '<option value="">-- None --</option>';
+            $('reqSubLocation').disabled = true;
+          }
+        } else {
+          $('reqZone').disabled = false;
+          populateZoneDropdown($('reqZone'), '-- Select Zone --', '');
+          $('reqLocation').innerHTML = '<option value="">-- Select Location --</option>'; $('reqLocation').disabled = true;
+          $('reqSubLocation').innerHTML = '<option value="">-- None --</option>'; $('reqSubLocation').disabled = true;
+        }
+        $('requestModalOverlay').classList.add('active');
+      };
+      $('raiseRequestBtn').addEventListener('click', openReqModal);
+      $('newRequestQuickBtn').addEventListener('click', openReqModal);
+      $('closeRequestModalBtn').addEventListener('click', () => $('requestModalOverlay').classList.remove('active'));
+      $('closeApproveModalBtn').addEventListener('click', () => $('approveModalOverlay').classList.remove('active'));
+      $('approveForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = $('approveReqId').value;
+        const remarks = $('approveRemarksInput').value.trim();
+        const courier = $('approveCourierName').value;
+        const tracking = $('approveTrackingNo').value.trim();
+        const dispatchDate = $('approveDispatchDate').value;
+        if (!remarks) return;
+        const idx = requests.findIndex(r => r.id === id);
+        if (idx !== -1) {
+          requests[idx].status = 'Approved';
+          requests[idx].approvalRemarks = remarks;
+          requests[idx].courierName = courier;
+          requests[idx].trackingNo = tracking;
+          requests[idx].dispatchDate = dispatchDate;
+          requests[idx].reviewedBy = `${currentUser.name} (${currentUser.role})`;
+          logAudit('Request', 'Request Approved', `${id} approved${tracking ? ` · Tracking: ${courier} #${tracking}` : ''} · Remarks: ${remarks}`);
+          saveRequests();
+          renderRequests();
+          updateStats();
+        }
+        $('approveModalOverlay').classList.remove('active');
+      });
+
+      $('closeRejectModalBtn').addEventListener('click', () => $('rejectModalOverlay').classList.remove('active'));
+      $('rejectForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = $('rejectReqId').value;
+        const reason = $('rejectReasonInput').value.trim();
+        if (!reason) return;
+        const idx = requests.findIndex(r => r.id === id);
+        if (idx !== -1) {
+          requests[idx].status = 'Rejected';
+          requests[idx].rejectReason = reason;
+          requests[idx].reviewedBy = `${currentUser.name} (${currentUser.role})`;
+          logAudit('Request', 'Request Rejected', `${id} rejected · Reason: ${reason}`);
+          saveRequests();
+          renderRequests();
+          updateStats();
+        }
+        $('rejectModalOverlay').classList.remove('active');
+      });
+
+      $('reqZone').addEventListener('change', () => {
+        populateLocationDropdown($('reqLocation'), $('reqZone').value, '-- Select Location --', '');
+        $('reqSubLocation').innerHTML = '<option value="">-- None --</option>'; $('reqSubLocation').disabled = true;
+      });
+      $('reqLocation').addEventListener('change', () => {
+        populateSubLocationDropdown($('reqSubLocation'), $('reqZone').value, $('reqLocation').value, '-- None --', '');
+      });
+
+      $('requestForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const newReq = {
+          id: 'REQ-' + (1001 + requests.length),
+          date: new Date().toISOString().slice(0, 10),
+          requestedBy: `${currentUser.name} (${currentUser.username})`,
+          requestedByUsername: currentUser.username,
+          itemType: $('reqItemType').value,
+          quantity: parseInt($('reqQuantity').value, 10) || 1,
+          zone: $('reqZone').value,
+          location: $('reqLocation').value,
+          subLocation: $('reqSubLocation').value,
+          priority: $('reqPriority').value,
+          notes: $('reqNotes').value.trim(),
+          status: 'Pending',
+          reviewedBy: '—'
+        };
+        requests.unshift(newReq);
+        logAudit('Request', 'Request Submitted', `${newReq.id}: ${newReq.itemType} x${newReq.quantity} for ${newReq.zone} › ${newReq.location}`);
+        saveRequests();
+        renderRequests();
+        updateStats();
+        $('requestModalOverlay').classList.remove('active');
+        $('navRequestsBtn').click();
+      });
+
+      document.querySelectorAll('[data-req-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-req-filter]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentReqFilter = btn.dataset.reqFilter;
+          renderRequests();
+        });
+      });
+
+      // Manage Master Data & Users
+      const openManage = () => { refreshManageUI(); $('manageModalOverlay').classList.add('active'); };
+      $('manageBtn').addEventListener('click', openManage);
+      $('navManageBtn').addEventListener('click', openManage);
+      $('closeManageBtn').addEventListener('click', () => $('manageModalOverlay').classList.remove('active'));
+      $('clearAllInventoryBtn').addEventListener('click', () => {
+        if (confirm('Clear all inventory items, requirement requests, transfers, and audit logs to start completely blank? (Zones, Item Types, and Users will be kept)')) {
+          items = [];
+          requests = [];
+          transfers = [];
+          auditLogs = [];
+          selectedIds.clear();
+          saveItems();
+          saveRequests();
+          saveTransfers();
+          saveAuditLogs();
+          render();
+          renderRequests();
+          renderTransfers();
+          renderAuditLogs();
+          $('manageModalOverlay').classList.remove('active');
+        }
+      });
+
+      document.querySelectorAll('.manage-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.manage-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          document.querySelectorAll('.manage-pane').forEach(p => p.classList.remove('active'));
+          $('pane-' + tab.dataset.tab).classList.add('active');
+        });
+      });
+
+      $('newTypeCountOnly').addEventListener('change', e => {
+        $('newTypeFieldsGroup').style.display = e.target.value === 'yes' ? 'none' : 'block';
+      });
+      $('addTypeBtn').addEventListener('click', () => {
+        const name = $('newTypeName').value.trim().toUpperCase();
+        if (!name || ITEM_TYPES[name]) { alert('Enter a unique item type name.'); return; }
+        const countOnly = $('newTypeCountOnly').value === 'yes';
+        const fields = countOnly ? [] : $('newTypeFields').value.split(',').map(f => f.trim()).filter(Boolean).map(f => ({
+          key: f.toLowerCase().replace(/[^a-z0-9]/g, ''), label: f, type: 'text', required: false, placeholder: `Enter ${f}`
+        }));
+        ITEM_TYPES[name] = { label: name, isCountBased: countOnly, fields };
+        saveTypes(); $('newTypeName').value = ''; $('newTypeFields').value = '';
+        refreshManageUI(); populateAllDropdowns();
+      });
+
+      $('addZoneBtn').addEventListener('click', () => {
+        const name = $('newZoneName').value.trim();
+        if (!name || LOCATION_DATA[name]) { alert('Enter a unique zone name.'); return; }
+        LOCATION_DATA[name] = {}; saveLocations(); $('newZoneName').value = '';
+        refreshManageUI(); populateAllDropdowns();
+      });
+
+      $('locZoneSelect').addEventListener('change', renderLocationsList);
+      $('addLocationBtn').addEventListener('click', () => {
+        const z = $('locZoneSelect').value, name = $('newLocationName').value.trim();
+        if (!z || !name || LOCATION_DATA[z][name]) { alert('Select a zone and enter a unique location.'); return; }
+        LOCATION_DATA[z][name] = []; saveLocations(); $('newLocationName').value = '';
+        refreshManageUI();
+      });
+
+      $('subZoneSelect').addEventListener('change', () => {
+        populateLocationDropdown($('subLocationSelect'), $('subZoneSelect').value, '-- Select Location --', '');
+        renderSublocationsList();
+      });
+      $('subLocationSelect').addEventListener('change', renderSublocationsList);
+      $('addSublocationBtn').addEventListener('click', () => {
+        const z = $('subZoneSelect').value, l = $('subLocationSelect').value, name = $('newSublocationName').value.trim();
+        if (!z || !l || !name || LOCATION_DATA[z][l].includes(name)) { alert('Select zone/location and enter a unique sub-location.'); return; }
+        LOCATION_DATA[z][l].push(name); saveLocations(); $('newSublocationName').value = '';
+        refreshManageUI();
+      });
+
+      $('newUserZone').addEventListener('change', () => {
+        populateLocationDropdown($('newUserLocation'), $('newUserZone').value, '-- All Locations in Zone --', '');
+      });
+      $('addUserBtn').addEventListener('click', async () => {
+        const name = $('newUserDisplay').value.trim();
+        const username = $('newUserUsername').value.trim();
+        const password = $('newUserPassword').value.trim();
+        const role = $('newUserRole').value;
+        const assignedZone = $('newUserZone').value;
+        const assignedLocation = $('newUserLocation').value;
+        if (!name || !username || !password || USERS.some(u => u.username === username)) {
+          alert('Fill all fields with a unique username.'); return;
+        }
+        const passwordHash = await sha256(password);
+        USERS.push({ name, username, passwordHash, role, assignedZone, assignedLocation });
+        logAudit('Master', 'User Created', `Created ${role} user "${name}" (@${username})${assignedZone ? ` locked to ${assignedZone}` : ''}`);
+        saveUsers();
+        $('newUserDisplay').value = ''; $('newUserUsername').value = ''; $('newUserPassword').value = '';
+        refreshManageUI();
+      });
+
+      // Barcode & Print
+      $('closeBarcodeBtn').addEventListener('click', () => $('barcodeModalOverlay').classList.remove('active'));
+      $('barcodeFormatSelect').addEventListener('click', e => {
+        const btn = e.target.closest('button'); if (!btn || !currentBarcodeItem) return;
+        $('barcodeFormatSelect').querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active'); currentBarcodeFormat = btn.dataset.format;
+        generateBarcodeInSvg($('barcodeSvg'), getBarcodeValue(currentBarcodeItem), currentBarcodeFormat);
+      });
+      $('printSingleBarcodeBtn').addEventListener('click', () => {
+        if (!currentBarcodeItem) return;
+        openPrintPreview([currentBarcodeItem]);
+        $('barcodeModalOverlay').classList.remove('active');
+      });
+      $('closePrintPreviewBtn').addEventListener('click', () => $('printPreviewOverlay').classList.remove('active'));
+      $('confirmPrintBtn').addEventListener('click', () => window.print());
+      $('auditSearchInput').addEventListener('input', e => { auditSearchQuery = e.target.value; renderAuditLogs(); });
+      document.querySelectorAll('[data-audit-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-audit-cat]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentAuditCat = btn.dataset.auditCat;
+          renderAuditLogs();
+        });
+      });
+      $('exportAuditBtn').addEventListener('click', () => {
+        if (!auditLogs.length) { alert('No audit logs to export.'); return; }
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(auditLogs);
+        XLSX.utils.book_append_sheet(wb, ws, 'System_Audit_Logs');
+        XLSX.writeFile(wb, `IT_Tracker_v22_Audit_Logs_${new Date().toISOString().slice(0,10)}.xlsx`);
+      });
+      $('clearAuditBtn').addEventListener('click', () => {
+        if (confirm('Clear all system audit logs?')) {
+          auditLogs = [];
+          saveAuditLogs();
+          renderAuditLogs();
+        }
+      });
+      $('cloudSyncBtn').addEventListener('click', () => {
+        if (!CLOUD_API_URL) {
+          if (isSuperAdmin()) {
+            openManage();
+            document.querySelector('.manage-tab[data-tab="cloud"]').click();
+          } else {
+            alert('Cloud Sync is not configured yet. Ask Super Admin to add the Google Apps Script URL.');
+          }
+          return;
+        }
+        pullFromCloud(false);
+      });
+
+      if ($('cloudApiUrlInput')) $('cloudApiUrlInput').value = CLOUD_API_URL;
+      if ($('cloudApiSecretInput')) $('cloudApiSecretInput').value = CLOUD_API_SECRET;
+      $('saveCloudUrlBtn').addEventListener('click', () => {
+        CLOUD_API_URL = $('cloudApiUrlInput').value.trim();
+        CLOUD_API_SECRET = $('cloudApiSecretInput').value.trim();
+        localStorage.setItem('it_tracker_cloud_url', CLOUD_API_URL);
+        localStorage.setItem('it_tracker_cloud_secret', CLOUD_API_SECRET);
+        if (CLOUD_API_URL) {
+          $('cloudConnectionMsg').innerHTML = '<span style="color:var(--green);font-weight:600;">URL saved! Pulling latest data from Google Sheets...</span>';
+          pullFromCloud(false);
+        } else {
+          updateCloudBadge('Auto-Sync Off', 'var(--text-muted)');
+          $('cloudConnectionMsg').textContent = 'Cloud URL cleared. Switched to Local Mode.';
+        }
+      });
+      $('pushCloudNowBtn').addEventListener('click', () => {
+        if (!CLOUD_API_URL) { alert('Enter and save a Google Apps Script URL first.'); return; }
+        pushToCloud(false);
+      });
+      $('pullCloudNowBtn').addEventListener('click', () => {
+        if (!CLOUD_API_URL) { alert('Enter and save a Google Apps Script URL first.'); return; }
+        pullFromCloud(false);
+      });
+      $('copyAppsScriptBtn').addEventListener('click', () => {
+        navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE).then(() => {
+          alert('Google Apps Script code copied to clipboard! Paste it into Extensions → Apps Script in your Google Sheet and deploy as Web App (Access: Anyone).');
+        });
+      });
+      $('mobileToggle').addEventListener('click', () => $('sidebar').classList.toggle('open'));
+    }
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    (async function boot() {
+      loadAllData();
+      currentUser = await verifyStoredSession();
+      populateAllDropdowns();
+      setupEvents();
+      applyRolePermissions();
+      if (CLOUD_API_URL) {
+        await pullFromCloud(true);
+        setInterval(() => { if (currentUser) pullFromCloud(true); }, 25000);
+      }
+    })();
+  })();
+</script>
+</body>
+</html>
